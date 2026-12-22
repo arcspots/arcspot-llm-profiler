@@ -1,0 +1,5 @@
+round,profiler_prefill_tps,llama_bench_prefill_tps,profiler_decode_tps,llama_bench_decode_tps
+1,285.0,197.86,37.5,36.33
+2,276.5,364.44,38.2,41.77
+3,323.8,330.22,36.3,36.87
+4,306.0,325.28,39.5,35.27

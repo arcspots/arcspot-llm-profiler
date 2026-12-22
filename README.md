@@ -1,0 +1,157 @@
+# ARCSPOT LLM Profiler
+
+A C++17 command-line tool that shows **what limits llama.cpp inference** on a machine and **proves whether a
+change made it faster**.
+
+- `profile` records what the inference thread does, draws a CPU/GPU timeline and names the bottleneck.
+- `compare` runs two configurations in alternating rounds and reports the speedup with a confidence interval.
+
+![Timeline of a model split between CPU and GPU](docs/timeline-split.svg)
+
+*Qwen2.5-0.5B with 12 layers on a **software-emulated** GPU (Mesa llvmpipe). It shows the output format, not the
+speed of real hardware.*
+
+> [!NOTE]
+> Status: tested on CPU and on emulated Vulkan. Validation on a physical GPU is still pending.
+
+## Build
+
+Requirements: CMake 3.20 or newer, Git and a C++17 compiler. The first configure downloads llama.cpp `v1.2.0`,
+and the build stops if that tag no longer points to the expected commit.
+
+**Windows** (Visual Studio 2022 or newer with "Desktop development with C++"):
+
+```powershell
+cmake -S . -B build
+cmake --build build --config Release --parallel 4
+ctest --test-dir build -C Release --output-on-failure
+```
+
+The program is `build\bin\Release\arcspot-llm-profiler.exe`.
+
+**Linux:**
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 4
+ctest --test-dir build --output-on-failure
+```
+
+The program is `build/bin/arcspot-llm-profiler`.
+
+For a GPU through Vulkan, install the Vulkan SDK and add `-DGGML_VULKAN=ON` to the first command.
+
+## Use
+
+```bash
+# Where does the time go?
+arcspot-llm-profiler profile --model model.gguf --config gpu-layers=99
+
+# Is it really faster with every layer on the GPU?
+arcspot-llm-profiler compare --model model.gguf \
+  --baseline gpu-layers=0 --candidate gpu-layers=99 --metric decode
+```
+
+`--help` lists every option. Close other programs first and keep a laptop on mains power.
+
+| File | Content |
+|---|---|
+| `profile.json` | Time per activity, bottleneck, KV cache memory and every raw repetition |
+| `trace.json` | One repetition in Chrome trace format; open it in [Perfetto](https://ui.perfetto.dev) |
+| `timeline.svg` | The prefill and the first decode steps of the same repetition |
+| `compare.json` | Speeds of every round, speedups and verdicts |
+
+## How it works
+
+llama.cpp divides each graph into splits and hands them to a backend (CPU, Vulkan, CUDA) through a table of
+function pointers. The profiler replaces entries of those tables with functions that read the clock, call the
+original and record a span. llama.cpp itself is not modified.
+
+| Activity | Meaning |
+|---|---|
+| CPU compute | Running a split on the CPU backend |
+| GPU submit | Recording and submitting a split to the GPU |
+| GPU wait | Blocked until the GPU finishes |
+| Transfer | Moving tensors to or from GPU memory |
+| Sampling | Choosing the next token (greedy) |
+| Runtime overhead | The rest: building and scheduling the graph |
+
+The activities never overlap, so they add up to the wall time. The bottleneck is the largest one, reported with
+the speedup that removing it entirely would give (Amdahl's law) and a suggested next experiment.
+
+**Limits**
+
+- *GPU busy* is an upper bound: it starts at the first submission and ends when the CPU has finished waiting.
+  It does not use GPU timestamps, and it does not show individual operations.
+- An asynchronous copy counts as *Transfer* only while it is being queued. The rest appears as *GPU wait*.
+- Recording has a cost. `profile` measures it by alternating recorded and unrecorded repetitions, and takes the
+  speeds it prints from the unrecorded ones.
+- The hooks use internal llama.cpp structures, so each llama.cpp update has to be checked.
+
+## How a gain is proved
+
+1. Each round runs both configurations, loading the model again each time. The order flips every round, so
+   slow drift does not favour one side.
+2. Each side of a round is the median of its repetitions.
+3. The speedup is the geometric mean of the per-round ratios, with a 95% interval from Student's t distribution.
+4. The verdict is *faster* or *slower* only if the whole interval is on that side of 1x.
+
+Choose `--metric` before running: the verdict is about that metric only. About 1 in 20 comparisons of identical
+configurations will still show a false difference.
+
+### Check on a real model
+
+Measured on 2026-12-22 on a shared 4-vCPU cloud VM without a GPU, with Qwen2.5-0.5B-Instruct Q4_K_M, a 128-token
+prompt, 24 generated tokens and six rounds. Raw data: [`results/2026-12-22-cloud-cpu`](results/2026-12-22-cloud-cpu).
+
+| Comparison | Decode speedup | 95% interval | Verdict |
+|---|---:|---:|---|
+| 4 threads against 4 threads (control) | 0.98x | 0.85x to 1.13x | inconclusive |
+| 2 threads against 4 threads | 1.65x | 1.49x to 1.82x | faster |
+
+The control compares a configuration with itself, so *inconclusive* is the right answer. The width of its interval
+also shows how noisy this VM is: a gain below about 15% could not be proved here with six rounds.
+
+Against llama.cpp's own `llama-bench`, built from the same commit and run in alternation (4 threads, median of
+four rounds):
+
+| Test | This profiler | `llama-bench` |
+|---|---:|---:|
+| Prefill, 128 tokens | 295.5 tokens/s | 327.8 tokens/s |
+| Decode, 24 tokens after a 128-token prompt | 37.9 tokens/s | 36.6 tokens/s |
+
+Both differences are smaller than the variation between rounds.
+
+## Tests
+
+`ctest` generates a small random-weight model, so it needs no download. It covers the statistics and the reports,
+and runs the hooks on a real llama.cpp graph. CI does this on Linux and Windows, and also with Vulkan on Mesa's
+software driver, which exercises the GPU path without a GPU:
+
+```bash
+sudo apt-get install mesa-vulkan-drivers libvulkan-dev glslc spirv-headers
+cmake -S . -B build-vulkan -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DARCSPOT_TEST_GPU=ON
+cmake --build build-vulkan --parallel 4
+GGML_VK_VISIBLE_DEVICES=0 ctest --test-dir build-vulkan --output-on-failure
+```
+
+## Code layout
+
+| File | Responsibility |
+|---|---|
+| `src/tracer.*` | Hooks on the llama.cpp backends |
+| `src/engine.*` | Model, context, prefill and decode |
+| `src/analysis.*` | Time per activity, bottleneck and paired statistics |
+| `src/report.*`, `src/timeline.cpp` | Console, JSON, trace and SVG output |
+| `src/config.*` | Command line |
+
+## Roadmap
+
+- [ ] Validate on a physical GPU and publish the first real bottleneck and gain
+- [ ] GPU timestamps and time per operation
+- [ ] Exit code for CI when a change makes inference slower
+- [ ] Prebuilt binaries for Windows and Linux
+
+## License
+
+[MIT](LICENSE)

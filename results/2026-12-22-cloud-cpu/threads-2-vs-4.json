@@ -1,0 +1,76 @@
+{
+  "schema": "arcspot-compare/1",
+  "created_at": "2026-12-22T18:39:47Z",
+  "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+  "build_type": "Release",
+  "hardware": "Shared cloud VM, 4 vCPUs, no GPU",
+  "devices": [
+    {
+      "name": "CPU",
+      "description": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+      "type": "cpu"
+    }
+  ],
+  "model": {
+    "file": "qwen.gguf",
+    "description": "qwen2 1B Q4_K - Medium",
+    "size_bytes": 485452288,
+    "layers": 24
+  },
+  "workload": {
+    "prompt_tokens": 128,
+    "gen_tokens": 24,
+    "warmup": 1,
+    "repetitions": 3
+  },
+  "rounds": 6,
+  "baseline": {
+    "gpu_layers": 0,
+    "threads": 2,
+    "ubatch": 512,
+    "parallel": 1,
+    "kv_type": "f16",
+    "kv_offload": 1,
+    "kv_cache_host_bytes": 3145728,
+    "kv_cache_gpu_bytes": 0,
+    "model_gpu_bytes": 236429312
+  },
+  "candidate": {
+    "gpu_layers": 0,
+    "threads": 4,
+    "ubatch": 512,
+    "parallel": 1,
+    "kv_type": "f16",
+    "kv_offload": 1,
+    "kv_cache_host_bytes": 3145728,
+    "kv_cache_gpu_bytes": 0,
+    "model_gpu_bytes": 236429312
+  },
+  "verdict_metric": "decode",
+  "metrics": {
+    "prefill": {
+      "baseline_tokens_per_second": [152.10095, 169.857801, 163.45691, 163.851141, 165.542246, 160.385988],
+      "candidate_tokens_per_second": [289.696339, 297.432401, 311.458681, 224.849345, 271.904858, 297.07858],
+      "speedup": 1.72700807,
+      "speedup_low": 1.51263382,
+      "speedup_high": 1.97176398,
+      "verdict": "faster"
+    },
+    "decode": {
+      "baseline_tokens_per_second": [22.8982293, 24.4596651, 23.2177898, 23.2039338, 23.2989958, 20.8347184],
+      "candidate_tokens_per_second": [39.061754, 34.2121094, 42.8116883, 40.1921403, 36.4238088, 34.8876197],
+      "speedup": 1.64685491,
+      "speedup_low": 1.4887708,
+      "speedup_high": 1.82172508,
+      "verdict": "faster"
+    },
+    "total": {
+      "baseline_tokens_per_second": [13.001148, 14.2117601, 13.555591, 13.2130846, 13.6333927, 12.6182878],
+      "candidate_tokens_per_second": [23.2586392, 21.7662107, 24.7694447, 21.0245758, 21.7580133, 22.2846329],
+      "speedup": 1.67962807,
+      "speedup_low": 1.55352351,
+      "speedup_high": 1.81596895,
+      "verdict": "faster"
+    }
+  }
+}

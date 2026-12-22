@@ -1,0 +1,76 @@
+{
+  "schema": "arcspot-compare/1",
+  "created_at": "2026-12-22T18:38:34Z",
+  "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+  "build_type": "Release",
+  "hardware": "Shared cloud VM, 4 vCPUs, no GPU",
+  "devices": [
+    {
+      "name": "CPU",
+      "description": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+      "type": "cpu"
+    }
+  ],
+  "model": {
+    "file": "qwen.gguf",
+    "description": "qwen2 1B Q4_K - Medium",
+    "size_bytes": 485452288,
+    "layers": 24
+  },
+  "workload": {
+    "prompt_tokens": 128,
+    "gen_tokens": 24,
+    "warmup": 1,
+    "repetitions": 3
+  },
+  "rounds": 6,
+  "baseline": {
+    "gpu_layers": 0,
+    "threads": 4,
+    "ubatch": 512,
+    "parallel": 1,
+    "kv_type": "f16",
+    "kv_offload": 1,
+    "kv_cache_host_bytes": 3145728,
+    "kv_cache_gpu_bytes": 0,
+    "model_gpu_bytes": 236429312
+  },
+  "candidate": {
+    "gpu_layers": 0,
+    "threads": 4,
+    "ubatch": 512,
+    "parallel": 1,
+    "kv_type": "f16",
+    "kv_offload": 1,
+    "kv_cache_host_bytes": 3145728,
+    "kv_cache_gpu_bytes": 0,
+    "model_gpu_bytes": 236429312
+  },
+  "verdict_metric": "decode",
+  "metrics": {
+    "prefill": {
+      "baseline_tokens_per_second": [299.479652, 260.779943, 261.74675, 303.987061, 311.719649, 305.078368],
+      "candidate_tokens_per_second": [299.101006, 266.509555, 352.669014, 298.799896, 263.057847, 284.961486],
+      "speedup": 1.01063358,
+      "speedup_low": 0.857544648,
+      "speedup_high": 1.19105195,
+      "verdict": "inconclusive"
+    },
+    "decode": {
+      "baseline_tokens_per_second": [36.639011, 35.572693, 33.1629906, 38.5552834, 38.041556, 36.3340978],
+      "candidate_tokens_per_second": [36.0902898, 35.8513455, 41.6197235, 33.4898701, 33.9165755, 33.7790504],
+      "speedup": 0.982048337,
+      "speedup_low": 0.854232988,
+      "speedup_high": 1.12898817,
+      "verdict": "inconclusive"
+    },
+    "total": {
+      "baseline_tokens_per_second": [22.7454906, 21.100781, 20.1601979, 23.761114, 24.030363, 22.8011491],
+      "candidate_tokens_per_second": [22.6355323, 21.3937883, 26.213203, 21.5452585, 20.6058198, 21.237455],
+      "speedup": 0.99150524,
+      "speedup_low": 0.85038997,
+      "speedup_high": 1.15603744,
+      "verdict": "inconclusive"
+    }
+  }
+}

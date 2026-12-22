@@ -1,0 +1,54 @@
+name: CI
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: Windows
+            os: windows-latest
+          # Mesa's software driver runs the GPU code path without a GPU.
+          - name: Linux, Vulkan in software
+            os: ubuntu-latest
+            vulkan: true
+            options: -DGGML_VULKAN=ON -DARCSPOT_TEST_GPU=ON
+    env:
+      # ggml skips software devices unless they are chosen explicitly.
+      GGML_VK_VISIBLE_DEVICES: ${{ matrix.vulkan && '0' || '' }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Vulkan
+        if: matrix.vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers libvulkan-dev glslc spirv-headers
+
+      # GGML_NATIVE=OFF keeps the binary independent of the runner's CPU model.
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF ${{ matrix.options }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure

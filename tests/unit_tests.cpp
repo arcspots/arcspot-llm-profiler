@@ -1,0 +1,136 @@
+#include <cmath>
+#include <string>
+
+#include "analysis.hpp"
+#include "check.hpp"
+#include "config.hpp"
+#include "report.hpp"
+
+using namespace arcspot;
+
+namespace {
+
+bool near(double a, double b) { return std::fabs(a - b) < 1e-6; }
+
+template <typename Function>
+bool rejects(Function function) {
+    try {
+        function();
+    } catch (const UsageError &) {
+        return true;
+    }
+    return false;
+}
+
+// 100 ms of prefill and one 10 ms decode step.
+Repetition example() {
+    constexpr std::int64_t ms = 1'000'000;
+    Repetition r;
+    r.prefill = {0, 100 * ms};
+    r.steps = {{100 * ms, 110 * ms}};
+    r.trace.spans = {
+        {Activity::CpuCompute, 10 * ms, 30 * ms, "CPU", 5, 0},
+        {Activity::Transfer, 30 * ms, 35 * ms, "GPU0", 0, 4096},
+        {Activity::GpuSubmit, 35 * ms, 40 * ms, "GPU0", 9, 0},
+        {Activity::GpuWait, 40 * ms, 90 * ms, "GPU0", 0, 0},
+        {Activity::Sampling, 95 * ms, 100 * ms, "CPU", 0, 0},
+        {Activity::CpuCompute, 101 * ms, 109 * ms, "CPU", 5, 0},
+    };
+    r.trace.gpu_windows = {{35 * ms, 90 * ms, "GPU0"}};
+    return r;
+}
+
+void test_config() {
+    const auto config = parse_config("gpu-layers=12,kv-type=q8_0,kv-offload=0");
+    CHECK(config.gpu_layers == 12);
+    CHECK(config.kv_type == "q8_0");
+    CHECK(!config.kv_offload);
+    CHECK(config.ubatch == 512);
+    CHECK(rejects([] { parse_config("gpu-layers"); }));
+    CHECK(rejects([] { parse_config("gpu-layers=x"); }));
+    CHECK(rejects([] { parse_config("speed=1"); }));
+    CHECK(rejects([] { parse_config("ubatch=2,parallel=4"); }));
+
+    CHECK(parse_options({}).command == Command::Help);
+    CHECK(rejects([] { parse_options({"profile"}); }));
+    CHECK(rejects([] { parse_options({"compare", "--model", "m", "--baseline", "threads=1"}); }));
+    CHECK(rejects([] { parse_options({"profile", "--model", "m", "--rounds", "5"}); }));
+    const auto options = parse_options({"compare", "--model", "m", "--baseline", "threads=1",
+                                        "--candidate", "threads=2", "--metric", "prefill"});
+    CHECK(options.candidate.threads == 2);
+    CHECK(options.metric == Metric::Prefill);
+}
+
+void test_breakdown() {
+    const auto repetition = example();
+    Breakdown prefill;
+    accumulate(prefill, repetition.trace, {repetition.prefill});
+    CHECK(near(prefill.wall_seconds, 0.100));
+    CHECK(near(prefill.seconds(Activity::CpuCompute), 0.020));
+    CHECK(near(prefill.seconds(Activity::GpuWait), 0.050));
+    CHECK(near(prefill.other_seconds, 0.015));
+    CHECK(near(prefill.gpu_window_seconds, 0.055));
+    CHECK(prefill.transfer_bytes == 4096);
+
+    const auto gpu = find_bottleneck(prefill, parse_config("gpu-layers=99"), 24, true, true);
+    CHECK(gpu.name == "GPU wait");
+    CHECK(near(gpu.share, 0.5));
+    CHECK(near(gpu.speedup_limit, 2.0));
+
+    Breakdown decode;
+    accumulate(decode, repetition.trace, repetition.steps);
+    CHECK(near(decode.wall_seconds, 0.010));
+    const auto partial = find_bottleneck(decode, parse_config("gpu-layers=8"), 24, true, false);
+    CHECK(partial.name == "CPU compute");
+    CHECK(partial.next_experiment.find("gpu-layers") != std::string::npos);
+    const auto cpu_only = find_bottleneck(decode, {}, 24, false, false);
+    CHECK(cpu_only.next_experiment.find("threads") != std::string::npos);
+}
+
+void test_speedup() {
+    CHECK(near(median({3, 1, 2}), 2));
+    CHECK(near(median({4, 1, 2, 3}), 2.5));
+
+    const auto same = paired_speedup({10, 20, 40}, {20, 40, 80});
+    CHECK(near(same.mean, 2) && near(same.low, 2) && near(same.high, 2));
+    CHECK(same.verdict() == "faster");
+
+    // Log ratios ln 2, ln 1 and ln 4: mean ln 2, standard error ln 2 / sqrt 3.
+    const auto noisy = paired_speedup({1, 1, 1}, {2, 1, 4});
+    CHECK(near(noisy.mean, 2));
+    CHECK(near(noisy.low, std::exp(std::log(2.0) * (1 - 4.303 / std::sqrt(3.0)))));
+    CHECK(noisy.verdict() == "inconclusive");
+    CHECK(paired_speedup({4, 4, 4}, {2, 2.1, 2}).verdict() == "slower");
+}
+
+void test_speeds() {
+    const auto speed = speeds(example(), parse_config("parallel=2"), {50, 2});
+    CHECK(near(speed.prefill_tokens_per_second, 1000));
+    CHECK(near(speed.decode_tokens_per_second, 200));
+    CHECK(near(speed.total_tokens_per_second, 4 / 0.110));
+}
+
+void test_outputs() {
+    const auto repetition = example();
+    const auto trace = trace_json(repetition);
+    CHECK(trace.find("\"Decode step 1\"") != std::string::npos);
+    CHECK(trace.find("\"GPU0 busy (upper bound)\"") != std::string::npos);
+    CHECK(trace.find("\"bytes\": 4096") != std::string::npos);
+
+    const auto svg = timeline_svg(repetition, "a < b");
+    CHECK(svg.find("a &lt; b") != std::string::npos);
+    CHECK(svg.find("GPU wait (GPU0): 50.00 ms") != std::string::npos);
+    CHECK(svg.find(">80 ms</text>") != std::string::npos);
+    CHECK(svg.find("nan") == std::string::npos);
+}
+
+}  // namespace
+
+int main() {
+    test_config();
+    test_breakdown();
+    test_speedup();
+    test_speeds();
+    test_outputs();
+    return failures == 0 ? 0 : 1;
+}
