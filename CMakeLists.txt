@@ -59,6 +59,7 @@ add_library(profiler_core STATIC
     src/analysis.cpp
     src/config.cpp
     src/engine.cpp
+    src/gpu_monitor.cpp
     src/memory.cpp
     src/report.cpp
     src/timeline.cpp
@@ -72,7 +73,7 @@ target_compile_features(profiler_core PUBLIC cxx_std_17)
 target_compile_definitions(profiler_core PRIVATE
     ARCSPOT_LLAMA_COMMIT="${llama_commit}"
     ARCSPOT_BUILD_TYPE="$<CONFIG>")
-target_link_libraries(profiler_core PUBLIC llama ggml Threads::Threads)
+target_link_libraries(profiler_core PUBLIC llama ggml Threads::Threads ${CMAKE_DL_LIBS})
 if(WIN32)
     target_compile_definitions(profiler_core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(profiler_core PRIVATE psapi)
@@ -88,7 +89,10 @@ if(ARCSPOT_BUILD_TESTS)
 
     add_executable(unit-tests tests/unit_tests.cpp)
     target_link_libraries(unit-tests PRIVATE profiler_core)
-    add_test(NAME unit COMMAND unit-tests)
+    # Replaces the NVIDIA driver library, which CI machines do not have.
+    add_library(fake-nvml MODULE tests/fake_nvml.cpp)
+    add_dependencies(unit-tests fake-nvml)
+    add_test(NAME unit COMMAND unit-tests "$<TARGET_FILE:fake-nvml>")
 
     # A random-weight model generated on the spot takes the same code path as a
     # real one, so the tests need no download.
@@ -119,7 +123,7 @@ if(ARCSPOT_BUILD_TESTS)
 
     add_test(NAME missing_model COMMAND arcspot-llm-profiler profile --model missing.gguf)
     set_tests_properties(missing_model PROPERTIES WILL_FAIL TRUE)
-    list(APPEND own_targets unit-tests integration-tests make-tiny-model)
+    list(APPEND own_targets unit-tests integration-tests make-tiny-model fake-nvml)
 endif()
 
 foreach(target IN LISTS own_targets)

@@ -125,8 +125,15 @@ Engine::Engine(const std::string & model_path, const Config & config, const Work
     info_.layers = llama_model_n_layer(model_.get());
     for (std::size_t i = 0; i < ggml_backend_dev_count(); ++i) {
         auto * device = ggml_backend_dev_get(i);
+        ggml_backend_dev_props props{};
+        ggml_backend_dev_get_props(device, &props);
+        const std::string pci_id = props.device_id == nullptr ? "" : props.device_id;
         info_.devices.push_back({ggml_backend_dev_name(device), ggml_backend_dev_description(device),
-                                 device_type_name(device)});
+                                 device_type_name(device), pci_id});
+        if (info_.first_gpu_pci_id.empty() &&
+            ggml_backend_dev_type(device) == GGML_BACKEND_DEVICE_TYPE_GPU) {
+            info_.first_gpu_pci_id = pci_id;
+        }
     }
     for (const auto & [type, memory] : llama_get_memory_breakdown(context_.get())) {
         const bool host = ggml_backend_buft_is_host(type);

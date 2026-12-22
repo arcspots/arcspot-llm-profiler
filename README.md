@@ -124,11 +124,23 @@ the speedup that removing it entirely would give (Amdahl's law) and a suggested 
 - *GPU busy* is an upper bound: it starts at the first submission and ends when the CPU has finished waiting.
   It does not use GPU timestamps, and it does not show individual operations.
 - An asynchronous copy counts as *Transfer* only while it is being queued. The rest appears as *GPU wait*.
-- It does not read the GPU clock. A GPU at a reduced clock looks like a slow GPU, so watch it with
-  `nvidia-smi --query-gpu=clocks.gr,clocks.mem,pstate --format=csv -l 1`.
+- The GPU clock is read on NVIDIA GPUs only, and only for the first GPU.
 - Recording has a cost. `profile` measures it by alternating recorded and unrecorded repetitions, and takes the
   speeds it prints from the unrecorded ones.
 - The hooks use internal llama.cpp structures, so each llama.cpp update has to be checked.
+
+### GPU clock
+
+A GPU at a reduced clock looks like a slow GPU, and no timeline shows the difference. On NVIDIA GPUs, both
+commands therefore read the clock, temperature and active limits every 100 ms through NVML, the library behind
+`nvidia-smi`, whenever at least one layer is on the GPU. Only samples taken during measured repetitions count.
+The program warns when:
+
+- the median memory clock is below 80% of the device's maximum, or
+- the median core clock is below 80% of the highest value seen since the model was loaded.
+
+NVML is part of the driver and is loaded at run time, so the same binary also works without it. The reports then
+contain `null` in place of the clock. `trace.json` includes the clock as a counter track.
 
 ## How a gain is proved
 
@@ -183,6 +195,7 @@ GGML_VK_VISIBLE_DEVICES=0 ctest --test-dir build-vulkan --output-on-failure
 |---|---|
 | `src/tracer.*` | Hooks on the llama.cpp backends |
 | `src/engine.*` | Model, context, prefill and decode |
+| `src/gpu_monitor.*` | GPU clock, temperature and limits |
 | `src/analysis.*` | Time per activity, bottleneck and paired statistics |
 | `src/report.*`, `src/timeline.cpp` | Console, JSON, trace and SVG output |
 | `src/config.*` | Command line |
@@ -190,7 +203,7 @@ GGML_VK_VISIBLE_DEVICES=0 ctest --test-dir build-vulkan --output-on-failure
 ## Roadmap
 
 - [x] Validate on a physical GPU and publish the first real bottleneck and gain
-- [ ] Record the GPU clock and warn when it drops during a run
+- [x] Record the GPU clock and warn when it is low during a run
 - [ ] GPU timestamps and time per operation
 - [ ] Exit code for CI when a change makes inference slower
 - [ ] Prebuilt binaries for Windows and Linux

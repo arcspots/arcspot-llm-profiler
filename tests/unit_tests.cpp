@@ -1,9 +1,14 @@
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "analysis.hpp"
 #include "check.hpp"
 #include "config.hpp"
+#include "gpu_monitor.hpp"
 #include "report.hpp"
 
 using namespace arcspot;
@@ -112,7 +117,8 @@ void test_speeds() {
 
 void test_outputs() {
     const auto repetition = example();
-    const auto trace = trace_json(repetition);
+    const auto trace = trace_json(repetition, {{50 * 1'000'000, 1354, 3504, 60, 0}});
+    CHECK(trace.find("\"core\": 1354") != std::string::npos);
     CHECK(trace.find("\"Decode step 1\"") != std::string::npos);
     CHECK(trace.find("\"GPU0 busy (upper bound)\"") != std::string::npos);
     CHECK(trace.find("\"bytes\": 4096") != std::string::npos);
@@ -124,9 +130,67 @@ void test_outputs() {
     CHECK(svg.find("nan") == std::string::npos);
 }
 
+void test_clock() {
+    const std::vector<TimeRange> work = {{100, 200}};
+    const GpuLimits limits{1911, 3504};
+
+    // Low values outside the measured work do not count.
+    const auto normal =
+        summarize_clock({{50, 139, 405, 40, 1}, {120, 1354, 3504, 63, 0}, {150, 1354, 3504, 64, 0}},
+                        work, limits);
+    CHECK(normal.samples == 2);
+    CHECK(near(normal.core_min_mhz, 1354));
+    CHECK(near(normal.temperature_max_c, 64));
+    CHECK(normal.warning.empty() && normal.limits.empty());
+
+    const auto low_memory = summarize_clock({{120, 1354, 810, 56, 1}}, work, limits);
+    CHECK(low_memory.warning.find("810 of 3504") != std::string::npos);
+    CHECK(low_memory.limits.empty());
+
+    const auto dropped =
+        summarize_clock({{50, 1354, 3504, 56, 0}, {120, 900, 3504, 90, 0x20}}, work, limits);
+    CHECK(dropped.warning.find("900 MHz after reaching 1354") != std::string::npos);
+    CHECK(dropped.limits.size() == 1);
+
+    CHECK(summarize_clock({}, work, limits).samples == 0);
+
+    ProfileResult result;
+    result.unrecorded = {example()};
+    result.prefill.wall_seconds = result.decode.wall_seconds = 1;
+    result.gpu_clock = low_memory;
+    const auto warned = profile_summary({}, result);
+    CHECK(warned.find("driver: none. Highest temperature: 56 C") != std::string::npos);
+    result.gpu_clock = normal;
+    CHECK(profile_summary({}, result).find("WARNING") == std::string::npos);
+}
+
+void test_monitor(const std::string & library) {
+    CHECK(!GpuMonitor("", library).available());
+    CHECK(!GpuMonitor("0000:02:00.0", library).available());
+    CHECK(!GpuMonitor("0000:01:00.0", "missing-library").available());
+
+    GpuMonitor monitor("0000:01:00.0", library);
+    CHECK(monitor.available());
+    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    const auto samples = monitor.stop();
+    CHECK(samples.size() >= 5);
+    const auto clock = summarize_clock(samples, {{0, now_ns()}}, monitor.limits());
+    CHECK(near(clock.core_max_mhz, 1911));
+    CHECK(near(clock.core_peak_mhz, 1354));
+    CHECK(near(clock.memory_median_mhz, 810));
+    CHECK(clock.limits.size() == 1);
+    CHECK(!clock.warning.empty());
+}
+
 }  // namespace
 
-int main() {
+int main(int argc, char ** argv) {
+    if (argc != 2) {
+        std::fprintf(stderr, "usage: unit-tests FAKE_NVML_LIBRARY\n");
+        return 2;
+    }
+    test_clock();
+    test_monitor(argv[1]);
     test_config();
     test_breakdown();
     test_speedup();
