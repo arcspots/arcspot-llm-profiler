@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000.00 514.00" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<style>.head{font-size:18px;font-weight:600;fill:#191919}.title{font-size:14px;font-weight:600;fill:#191919}.label{font-size:13px;fill:#191919}.tick{font-size:11px;fill:#666666;text-anchor:middle}.note{font-size:12px;fill:#666666}</style>
+<rect width="1000.00" height="514.00" fill="#ffffff"/>
+<text x="24" y="30" class="head">Inference timeline</text>
+<text x="24" y="50" class="note">qwen2 1B Q4_K - Medium, gpu-layers=99,threads=auto,ubatch=512,parallel=1,kv-type=f16,kv-offload=1</text>
+<text x="24" y="86.00" class="title">Prefill</text>
+<line x1="190.00" x2="190.00" y1="98.00" y2="254.00" stroke="#e7e7e7"/>
+<text x="190.00" y="270.00" class="tick">0 ms</text>
+<line x1="313.57" x2="313.57" y1="98.00" y2="254.00" stroke="#e7e7e7"/>
+<text x="313.57" y="270.00" class="tick">50 ms</text>
+<line x1="437.15" x2="437.15" y1="98.00" y2="254.00" stroke="#e7e7e7"/>
+<text x="437.15" y="270.00" class="tick">100 ms</text>
+<line x1="560.72" x2="560.72" y1="98.00" y2="254.00" stroke="#e7e7e7"/>
+<text x="560.72" y="270.00" class="tick">150 ms</text>
+<line x1="684.29" x2="684.29" y1="98.00" y2="254.00" stroke="#e7e7e7"/>
+<text x="684.29" y="270.00" class="tick">200 ms</text>
+<line x1="807.87" x2="807.87" y1="98.00" y2="254.00" stroke="#e7e7e7"/>
+<text x="807.87" y="270.00" class="tick">250 ms</text>
+<line x1="931.44" x2="931.44" y1="98.00" y2="254.00" stroke="#e7e7e7"/>
+<text x="931.44" y="270.00" class="tick">300 ms</text>
+<text x="24" y="115.00" class="label">CPU compute</text>
+<text x="24" y="141.00" class="label">GPU submit</text>
+<text x="24" y="167.00" class="label">GPU wait</text>
+<text x="24" y="193.00" class="label">Transfer</text>
+<text x="24" y="219.00" class="label">Sampling</text>
+<text x="24" y="245.00" class="label">GPU busy (at most)</text>
+<rect x="195.88" y="103.00" width="0.75" height="16.00" fill="#257de0"><title>CPU compute (CPU): 0.28 ms</title></rect>
+<rect x="196.58" y="155.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.01 ms</title></rect>
+<rect x="196.61" y="181.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.02 ms</title></rect>
+<rect x="196.66" y="155.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.22 ms</title></rect>
+<rect x="197.21" y="181.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.21 ms</title></rect>
+<rect x="197.73" y="155.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="197.74" y="181.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.13 ms</title></rect>
+<rect x="198.05" y="155.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="198.07" y="181.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.13 ms</title></rect>
+<rect x="198.39" y="155.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="198.40" y="181.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.11 ms</title></rect>
+<rect x="198.67" y="155.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="198.68" y="181.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.13 ms</title></rect>
+<rect x="199.01" y="129.00" width="7.48" height="16.00" fill="#f2a600"><title>GPU submit (Vulkan0): 3.03 ms</title></rect>
+<rect x="206.49" y="181.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.01 ms</title></rect>
+<rect x="206.51" y="155.00" width="769.31" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 311.28 ms</title></rect>
+<rect x="975.82" y="155.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="975.83" y="207.00" width="0.75" height="16.00" fill="#ee7fac"><title>Sampling (CPU): 0.04 ms</title></rect>
+<rect x="199.01" y="233.00" width="776.80" height="16.00" fill="#f47230"><title>GPU busy (Vulkan0): 314.31 ms</title></rect>
+<text x="24" y="310.00" class="title">First 4 decode steps (dashed lines separate them)</text>
+<line x1="190.00" x2="190.00" y1="322.00" y2="478.00" stroke="#e7e7e7"/>
+<text x="190.00" y="494.00" class="tick">0 ms</text>
+<line x1="313.17" x2="313.17" y1="322.00" y2="478.00" stroke="#e7e7e7"/>
+<text x="313.17" y="494.00" class="tick">10 ms</text>
+<line x1="436.34" x2="436.34" y1="322.00" y2="478.00" stroke="#e7e7e7"/>
+<text x="436.34" y="494.00" class="tick">20 ms</text>
+<line x1="559.52" x2="559.52" y1="322.00" y2="478.00" stroke="#e7e7e7"/>
+<text x="559.52" y="494.00" class="tick">30 ms</text>
+<line x1="682.69" x2="682.69" y1="322.00" y2="478.00" stroke="#e7e7e7"/>
+<text x="682.69" y="494.00" class="tick">40 ms</text>
+<line x1="805.86" x2="805.86" y1="322.00" y2="478.00" stroke="#e7e7e7"/>
+<text x="805.86" y="494.00" class="tick">50 ms</text>
+<line x1="929.03" x2="929.03" y1="322.00" y2="478.00" stroke="#e7e7e7"/>
+<text x="929.03" y="494.00" class="tick">60 ms</text>
+<text x="24" y="339.00" class="label">CPU compute</text>
+<text x="24" y="365.00" class="label">GPU submit</text>
+<text x="24" y="391.00" class="label">GPU wait</text>
+<text x="24" y="417.00" class="label">Transfer</text>
+<text x="24" y="443.00" class="label">Sampling</text>
+<text x="24" y="469.00" class="label">GPU busy (at most)</text>
+<rect x="212.91" y="327.00" width="0.75" height="16.00" fill="#257de0"><title>CPU compute (CPU): 0.01 ms</title></rect>
+<rect x="212.98" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.01 ms</title></rect>
+<rect x="213.06" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.01 ms</title></rect>
+<rect x="213.23" y="379.00" width="1.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.14 ms</title></rect>
+<rect x="214.98" y="405.00" width="1.45" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.12 ms</title></rect>
+<rect x="216.44" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="216.51" y="405.00" width="1.60" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.13 ms</title></rect>
+<rect x="218.11" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="218.17" y="405.00" width="1.64" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.13 ms</title></rect>
+<rect x="219.82" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="219.87" y="405.00" width="1.53" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.12 ms</title></rect>
+<rect x="221.41" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="221.46" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.06 ms</title></rect>
+<rect x="222.17" y="353.00" width="11.85" height="16.00" fill="#f2a600"><title>GPU submit (Vulkan0): 0.96 ms</title></rect>
+<rect x="234.04" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.01 ms</title></rect>
+<rect x="234.13" y="379.00" width="168.72" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 13.70 ms</title></rect>
+<rect x="402.87" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="402.91" y="431.00" width="0.75" height="16.00" fill="#ee7fac"><title>Sampling (CPU): 0.04 ms</title></rect>
+<rect x="404.38" y="327.00" width="0.75" height="16.00" fill="#257de0"><title>CPU compute (CPU): 0.01 ms</title></rect>
+<rect x="404.47" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="404.50" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.01 ms</title></rect>
+<rect x="404.66" y="379.00" width="1.70" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.14 ms</title></rect>
+<rect x="406.36" y="405.00" width="2.66" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.22 ms</title></rect>
+<rect x="409.03" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="409.08" y="405.00" width="1.53" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.12 ms</title></rect>
+<rect x="410.63" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="410.68" y="405.00" width="1.54" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.12 ms</title></rect>
+<rect x="412.22" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="412.28" y="405.00" width="1.53" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.12 ms</title></rect>
+<rect x="413.82" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="413.88" y="405.00" width="1.54" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.12 ms</title></rect>
+<rect x="415.42" y="353.00" width="12.62" height="16.00" fill="#f2a600"><title>GPU submit (Vulkan0): 1.02 ms</title></rect>
+<rect x="428.06" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.01 ms</title></rect>
+<rect x="428.15" y="379.00" width="166.62" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 13.53 ms</title></rect>
+<rect x="594.79" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="594.82" y="431.00" width="0.75" height="16.00" fill="#ee7fac"><title>Sampling (CPU): 0.04 ms</title></rect>
+<rect x="596.30" y="327.00" width="0.75" height="16.00" fill="#257de0"><title>CPU compute (CPU): 0.01 ms</title></rect>
+<rect x="596.39" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="596.42" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.01 ms</title></rect>
+<rect x="596.57" y="379.00" width="1.69" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.14 ms</title></rect>
+<rect x="598.27" y="405.00" width="1.61" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.13 ms</title></rect>
+<rect x="599.89" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="599.95" y="405.00" width="1.53" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.12 ms</title></rect>
+<rect x="601.49" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="601.55" y="405.00" width="1.65" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.13 ms</title></rect>
+<rect x="603.21" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="603.26" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.06 ms</title></rect>
+<rect x="603.96" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="604.01" y="405.00" width="1.30" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.11 ms</title></rect>
+<rect x="605.32" y="353.00" width="12.22" height="16.00" fill="#f2a600"><title>GPU submit (Vulkan0): 0.99 ms</title></rect>
+<rect x="617.56" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.01 ms</title></rect>
+<rect x="617.65" y="379.00" width="166.81" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 13.54 ms</title></rect>
+<rect x="784.48" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="784.51" y="431.00" width="0.75" height="16.00" fill="#ee7fac"><title>Sampling (CPU): 0.04 ms</title></rect>
+<rect x="785.99" y="327.00" width="0.75" height="16.00" fill="#257de0"><title>CPU compute (CPU): 0.01 ms</title></rect>
+<rect x="786.09" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="786.12" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.01 ms</title></rect>
+<rect x="786.27" y="379.00" width="1.69" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.14 ms</title></rect>
+<rect x="787.97" y="405.00" width="1.86" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.15 ms</title></rect>
+<rect x="789.84" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="789.89" y="405.00" width="1.44" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.12 ms</title></rect>
+<rect x="791.34" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="791.40" y="405.00" width="1.59" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.13 ms</title></rect>
+<rect x="793.00" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="793.06" y="405.00" width="1.53" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.12 ms</title></rect>
+<rect x="794.60" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="794.65" y="405.00" width="1.57" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.13 ms</title></rect>
+<rect x="796.23" y="353.00" width="12.78" height="16.00" fill="#f2a600"><title>GPU submit (Vulkan0): 1.04 ms</title></rect>
+<rect x="809.03" y="405.00" width="0.75" height="16.00" fill="#00b894"><title>Transfer (Vulkan0): 0.01 ms</title></rect>
+<rect x="809.12" y="379.00" width="166.18" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 13.49 ms</title></rect>
+<rect x="975.32" y="379.00" width="0.75" height="16.00" fill="#6a4ce2"><title>GPU wait (Vulkan0): 0.00 ms</title></rect>
+<rect x="975.36" y="431.00" width="0.75" height="16.00" fill="#ee7fac"><title>Sampling (CPU): 0.05 ms</title></rect>
+<rect x="222.17" y="457.00" width="180.66" height="16.00" fill="#f47230"><title>GPU busy (Vulkan0): 14.67 ms</title></rect>
+<rect x="415.42" y="457.00" width="179.32" height="16.00" fill="#f47230"><title>GPU busy (Vulkan0): 14.56 ms</title></rect>
+<rect x="605.32" y="457.00" width="179.11" height="16.00" fill="#f47230"><title>GPU busy (Vulkan0): 14.54 ms</title></rect>
+<rect x="796.23" y="457.00" width="179.05" height="16.00" fill="#f47230"><title>GPU busy (Vulkan0): 14.54 ms</title></rect>
+<line x1="403.44" x2="403.44" y1="322.00" y2="478.00" stroke="#666666" stroke-dasharray="3 3"/>
+<line x1="595.36" x2="595.36" y1="322.00" y2="478.00" stroke="#666666" stroke-dasharray="3 3"/>
+<line x1="785.04" x2="785.04" y1="322.00" y2="478.00" stroke="#666666" stroke-dasharray="3 3"/>
+</svg>
