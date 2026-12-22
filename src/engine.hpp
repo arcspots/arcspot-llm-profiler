@@ -24,6 +24,7 @@ struct Repetition {
     Trace trace;               // empty unless the repetition was recorded
 
     double decode_seconds() const;
+    std::int64_t end_ns() const { return steps.empty() ? prefill.end_ns : steps.back().end_ns; }
 };
 
 struct Speeds {
@@ -38,6 +39,7 @@ struct DeviceInfo {
     std::string name;
     std::string description;
     std::string type;
+    std::string pci_id;  // empty if the backend does not know it
 };
 
 struct EngineInfo {
@@ -47,6 +49,7 @@ struct EngineInfo {
     int layers = 0;
     int threads = 0;
     std::vector<DeviceInfo> devices;
+    std::string first_gpu_pci_id;  // the GPU the monitor watches
     // Allocated by llama.cpp for the KV cache, by where it lives.
     std::uint64_t kv_host_bytes = 0;
     std::uint64_t kv_gpu_bytes = 0;

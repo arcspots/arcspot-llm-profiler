@@ -100,6 +100,70 @@ void write_environment(JsonWriter & json, const Options & options, const EngineI
     json.end_object();
 }
 
+void write_clock(JsonWriter & json, const GpuClock & clock) {
+    if (clock.samples == 0) {
+        json.null();
+        return;
+    }
+    json.begin_object();
+    json.field("samples", clock.samples);
+    json.field("core_median_mhz", clock.core_median_mhz);
+    json.field("core_min_mhz", clock.core_min_mhz);
+    json.field("core_max_mhz", clock.core_max_mhz);
+    json.field("memory_median_mhz", clock.memory_median_mhz);
+    json.field("memory_min_mhz", clock.memory_min_mhz);
+    json.field("memory_max_mhz", clock.memory_max_mhz);
+    json.field("temperature_max_c", clock.temperature_max_c);
+    json.key("limits");
+    json.begin_array();
+    for (const auto & limit : clock.limits) {
+        json.value(limit);
+    }
+    json.end_array();
+    json.key("warning");
+    if (clock.warning.empty()) {
+        json.null();
+    } else {
+        json.value(clock.warning);
+    }
+    json.end_object();
+}
+
+std::string warning_text(const std::string & where, const GpuClock & clock) {
+    std::string text = "WARNING" + where + ": " + clock.warning + ".\n";
+    for (const auto & limit : clock.limits) {
+        text += "  The driver reported a " + limit + ".\n";
+    }
+    if (clock.limits.empty()) {
+        text += "  The driver reported no power or thermal limit. Check its power management mode.\n";
+    }
+    return text;
+}
+
+// Warns once per side, with the round count, instead of once per round.
+std::string side_warning(const char * name, const ComparedSide & side) {
+    const GpuClock * first = nullptr;
+    int slow = 0;
+    for (const auto & clock : side.gpu_clocks) {
+        if (!clock.warning.empty()) {
+            first = first == nullptr ? &clock : first;
+            ++slow;
+        }
+    }
+    return first == nullptr ? ""
+                            : warning_text(format(" (%s, %d of %zu rounds)", name, slow,
+                                                  side.gpu_clocks.size()),
+                                           *first);
+}
+
+void write_clocks(JsonWriter & json, const std::vector<GpuClock> & clocks) {
+    json.begin_array();
+    for (const auto & clock : clocks) {
+        write_clock(json, clock);
+    }
+    json.end_array();
+}
+
 void write_phase(JsonWriter & json, const Breakdown & breakdown, const Bottleneck & bottleneck) {
     json.begin_object();
     json.field("wall_seconds", breakdown.wall_seconds);
@@ -178,6 +242,15 @@ std::string profile_summary(const Options & options, const ProfileResult & resul
     text += format("  KV cache             %.1f MiB in main memory, %.1f MiB on the GPU\n",
                    mib(result.info.kv_host_bytes), mib(result.info.kv_gpu_bytes));
     text += format("  Cost of recording    %+.1f%%\n", result.recording_cost * 100);
+    const auto & clock = result.gpu_clock;
+    if (clock.samples > 0) {
+        text += format("  GPU clock            core %.0f MHz, memory %.0f of %.0f MHz, at most %.0f C\n",
+                       clock.core_median_mhz, clock.memory_median_mhz, clock.memory_max_mhz,
+                       clock.temperature_max_c);
+    }
+    if (!clock.warning.empty()) {
+        text += "\n" + warning_text("", clock);
+    }
     text += phase_summary("Prefill: where the time goes", result.prefill, result.prefill_bottleneck);
     text += phase_summary("Decode: where the time goes", result.decode, result.decode_bottleneck);
     return text;
@@ -192,6 +265,8 @@ std::string profile_json(const Options & options, const ProfileResult & result) 
     write_config(json, options.config, result.info);
     json.field("peak_resident_bytes", process_memory().peak_resident_bytes);
     json.field("recording_cost", result.recording_cost);
+    json.key("gpu_clock");
+    write_clock(json, result.gpu_clock);
     json.key("prefill");
     write_phase(json, result.prefill, result.prefill_bottleneck);
     json.key("decode");
@@ -224,6 +299,7 @@ std::string compare_summary(const Options & options, const CompareResult & resul
     text += verdict == "inconclusive"
                 ? "inconclusive, the interval includes 1x. Use more rounds or a quieter machine.\n"
                 : "the candidate is " + verdict + ".\n";
+    text += side_warning("baseline", result.baseline) + side_warning("candidate", result.candidate);
     return text;
 }
 
@@ -237,6 +313,10 @@ std::string compare_json(const Options & options, const CompareResult & result) 
     write_config(json, options.baseline, result.baseline.info);
     json.key("candidate");
     write_config(json, options.candidate, result.candidate.info);
+    json.key("baseline_gpu_clocks");
+    write_clocks(json, result.baseline.gpu_clocks);
+    json.key("candidate_gpu_clocks");
+    write_clocks(json, result.candidate.gpu_clocks);
     json.field("verdict_metric", to_string(options.metric));
     json.key("metrics");
     json.begin_object();
@@ -259,7 +339,7 @@ std::string compare_json(const Options & options, const CompareResult & result) 
     return json.str() + "\n";
 }
 
-std::string trace_json(const Repetition & repetition) {
+std::string trace_json(const Repetition & repetition, const std::vector<GpuSample> & gpu_samples) {
     constexpr int host_lane = 1;
     constexpr int first_gpu_lane = 10;
     const auto origin = repetition.prefill.start_ns;
@@ -324,6 +404,22 @@ std::string trace_json(const Repetition & repetition) {
         const auto lane = std::find(gpus.begin(), gpus.end(), window.device) - gpus.begin();
         event("GPU busy", first_gpu_lane + static_cast<int>(lane), window.start_ns, window.end_ns,
               nullptr);
+    }
+    for (const auto & sample : gpu_samples) {
+        if (sample.time_ns < origin || sample.time_ns > repetition.end_ns()) {
+            continue;
+        }
+        json.begin_object();
+        json.field("name", "GPU clock (MHz)");
+        json.field("ph", "C");
+        json.field("pid", 1);
+        json.field("ts", static_cast<double>(sample.time_ns - origin) / 1000);
+        json.key("args");
+        json.begin_object();
+        json.field("core", sample.core_mhz);
+        json.field("memory", sample.memory_mhz);
+        json.end_object();
+        json.end_object();
     }
     json.end_array();
     json.end_object();
