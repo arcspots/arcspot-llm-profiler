@@ -8,11 +8,50 @@ change made it faster**.
 
 ![Timeline of a model split between CPU and GPU](docs/timeline-split.svg)
 
-*Qwen2.5-0.5B with 12 layers on a **software-emulated** GPU (Mesa llvmpipe). It shows the output format, not the
-speed of real hardware.*
+*Qwen2.5-0.5B on a GTX 1050 with 12 of 24 layers on the GPU. In decode, the GPU waits while the CPU computes its
+layers, and then the CPU waits for the GPU.*
 
-> [!NOTE]
-> Status: tested on CPU and on emulated Vulkan. Validation on a physical GPU is still pending.
+## Results on a GTX 1050
+
+Measured on 2026-12-22 on a laptop with an Intel i5-8300H and an NVIDIA GTX 1050 4 GB (Windows 10, Vulkan), with
+Qwen2.5-0.5B-Instruct Q4_K_M, a 256-token prompt and 64 generated tokens. Each comparison has eight rounds.
+Raw data and conditions: [`results/2026-12-22-gtx-1050`](results/2026-12-22-gtx-1050).
+
+**1. The first run said the GPU was slower than the CPU.** Decode with every layer on the GPU reached 0.71x the
+speed of the CPU, and the profile showed 94.5% of the time in *GPU wait*. The GPU was the limit, so the next
+question was why it was slow.
+
+**2. The GPU was running at a reduced clock.** A few seconds into the load, the core fell from 1354 to about
+670 MHz and the memory from 3504 to 810 MHz, with no thermal or power limit active.
+
+**3. At a stable clock, the result reversed.** The driver was set to prefer maximum performance for this program:
+
+| Layers on the GPU | Decode, low clock | Decode, stable clock | Bottleneck, stable clock |
+|---:|---:|---:|---|
+| 0 | 40.2 tokens/s | 39.9 tokens/s | CPU compute, 98.6% |
+| 12 | 31.0 tokens/s | 51.1 tokens/s | CPU compute, 47.6% |
+| 24 (all) | 28.2 tokens/s | 64.3 tokens/s | GPU wait, 88.0% |
+
+The CPU-only decode did not change, as expected.
+
+**4. Comparisons at the stable clock:**
+
+| Baseline | Candidate | Baseline decode | Candidate decode | Speedup | 95% interval |
+|---|---|---:|---:|---:|---:|
+| All layers on the GPU | The same (control) | 64.5 tokens/s | 64.4 tokens/s | 1.00x | 1.00x to 1.00x |
+| CPU, 8 threads | CPU, 4 threads | 39.7 tokens/s | 40.3 tokens/s | 1.02x | 1.01x to 1.04x |
+| CPU, 4 threads | GPU, 4 threads | 40.3 tokens/s | 64.4 tokens/s | **1.60x** | 1.59x to 1.61x |
+| GPU, 1 sequence | GPU, 4 sequences | 64.5 tokens/s | 128.7 tokens/s | **1.99x** | 1.99x to 2.00x |
+
+With four sequences the total doubles, so each sequence gets about half the speed it would have alone.
+
+What these numbers do not show:
+
+- MSI Afterburner was open in the low-clock runs and closed in the others, so the higher clock cannot be credited
+  to the driver setting alone. The two sets were also not alternated, so the table in step 3 has no interval.
+- The core stayed at 1354 MHz, below the 1911 MHz the driver reports as its maximum. The cause is unknown.
+- With `gpu-layers=0`, a Vulkan build still sends large prompt batches to the GPU. Only decode compares CPU and
+  GPU, which is why the verdicts are about decode.
 
 ## Build
 
@@ -40,6 +79,7 @@ ctest --test-dir build --output-on-failure
 The program is `build/bin/arcspot-llm-profiler`.
 
 For a GPU through Vulkan, install the Vulkan SDK and add `-DGGML_VULKAN=ON` to the first command.
+On a laptop with two GPUs, set `GGML_VK_VISIBLE_DEVICES` to the index of the one to measure.
 
 ## Use
 
@@ -84,6 +124,8 @@ the speedup that removing it entirely would give (Amdahl's law) and a suggested 
 - *GPU busy* is an upper bound: it starts at the first submission and ends when the CPU has finished waiting.
   It does not use GPU timestamps, and it does not show individual operations.
 - An asynchronous copy counts as *Transfer* only while it is being queued. The rest appears as *GPU wait*.
+- It does not read the GPU clock. A GPU at a reduced clock looks like a slow GPU, so watch it with
+  `nvidia-smi --query-gpu=clocks.gr,clocks.mem,pstate --format=csv -l 1`.
 - Recording has a cost. `profile` measures it by alternating recorded and unrecorded repetitions, and takes the
   speeds it prints from the unrecorded ones.
 - The hooks use internal llama.cpp structures, so each llama.cpp update has to be checked.
@@ -99,7 +141,7 @@ the speedup that removing it entirely would give (Amdahl's law) and a suggested 
 Choose `--metric` before running: the verdict is about that metric only. About 1 in 20 comparisons of identical
 configurations will still show a false difference.
 
-### Check on a real model
+### Check on a noisy machine
 
 Measured on 2026-12-22 on a shared 4-vCPU cloud VM without a GPU, with Qwen2.5-0.5B-Instruct Q4_K_M, a 128-token
 prompt, 24 generated tokens and six rounds. Raw data: [`results/2026-12-22-cloud-cpu`](results/2026-12-22-cloud-cpu).
@@ -147,7 +189,8 @@ GGML_VK_VISIBLE_DEVICES=0 ctest --test-dir build-vulkan --output-on-failure
 
 ## Roadmap
 
-- [ ] Validate on a physical GPU and publish the first real bottleneck and gain
+- [x] Validate on a physical GPU and publish the first real bottleneck and gain
+- [ ] Record the GPU clock and warn when it drops during a run
 - [ ] GPU timestamps and time per operation
 - [ ] Exit code for CI when a change makes inference slower
 - [ ] Prebuilt binaries for Windows and Linux

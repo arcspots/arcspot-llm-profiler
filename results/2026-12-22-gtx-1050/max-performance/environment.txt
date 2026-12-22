@@ -1,0 +1,22 @@
+Hardware      Acer Nitro AN515-52, Intel Core i5-8300H (4 cores, 8 threads), 7.8 GB RAM
+GPU           NVIDIA GeForce GTX 1050 4 GB, driver 581.08
+System        Windows 10 Home 10.0.19045, power plan "Ultimate Performance"
+Build         arcspot-llm-profiler deff607, Release, MSVC 19.44.35230, Vulkan SDK 1.4.370.0
+Device        GGML_VK_VISIBLE_DEVICES=0, so the integrated Intel GPU was not used
+Model         Qwen2.5-0.5B-Instruct Q4_K_M
+Workload      256 prompt tokens, 64 generated tokens, 8 rounds in every comparison
+CPU threads   automatic (8 on this CPU) in runs 1 to 6, set explicitly in runs 7 and 8
+Power         mains power, checked before every run
+NVIDIA power management mode   "Prefer maximum performance" for this program
+Open programs                  RivaTuner, Edge, Steam (MSI Afterburner was closed)
+
+GPU clock     1354 MHz in every sample under load (maximum 1911 MHz), sampled every second
+Memory clock  3504 MHz in every sample under load
+Temperature   at most 71 C
+Limits        none reported under load
+
+The first samples of runs 1 and 7 were taken before the load started (139 MHz, 405 MHz).
+The keyboard or mouse was used about 30 s before the end of run 7. Run 8 had no input.
+Both the power mode and MSI Afterburner changed since the "throttled" set, so the higher
+clock cannot be credited to the power mode alone.
+With gpu-layers=0 the prompt is still processed on the GPU; only decode runs on the CPU.
