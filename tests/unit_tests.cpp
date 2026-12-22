@@ -153,6 +153,15 @@ void test_clock() {
     CHECK(dropped.limits.size() == 1);
 
     CHECK(summarize_clock({}, work, limits).samples == 0);
+
+    ProfileResult result;
+    result.unrecorded = {example()};
+    result.prefill.wall_seconds = result.decode.wall_seconds = 1;
+    result.gpu_clock = low_memory;
+    const auto warned = profile_summary({}, result);
+    CHECK(warned.find("driver: none. Highest temperature: 56 C") != std::string::npos);
+    result.gpu_clock = normal;
+    CHECK(profile_summary({}, result).find("WARNING") == std::string::npos);
 }
 
 void test_monitor(const std::string & library) {

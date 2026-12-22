@@ -131,12 +131,15 @@ void write_clock(JsonWriter & json, const GpuClock & clock) {
 
 std::string warning_text(const std::string & where, const GpuClock & clock) {
     std::string text = "WARNING" + where + ": " + clock.warning + ".\n";
+    std::string limits;
     for (const auto & limit : clock.limits) {
-        text += "  The driver reported a " + limit + ".\n";
+        limits += (limits.empty() ? "" : ", ") + limit;
     }
-    if (clock.limits.empty()) {
-        text += "  The driver reported no power or thermal limit. Check its power management mode.\n";
-    }
+    // On battery the driver can report a thermal limit on a cool GPU, so the
+    // temperature is printed next to it.
+    text += format("  Limits reported by the driver: %s. Highest temperature: %.0f C.\n",
+                   limits.empty() ? "none" : limits.c_str(), clock.temperature_max_c);
+    text += "  Check that a laptop is plugged in, and the driver's power management mode.\n";
     return text;
 }
 
