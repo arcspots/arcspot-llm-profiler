@@ -1,0 +1,81 @@
+{
+  "schema": "arcspot-compare/1",
+  "created_at": "2026-12-22T20:30:19Z",
+  "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+  "build_type": "Release",
+  "hardware": "Intel i5-8300H, NVIDIA GeForce GTX 1050 4 GB, Windows, Vulkan",
+  "devices": [
+    {
+      "name": "Vulkan0",
+      "description": "NVIDIA GeForce GTX 1050",
+      "type": "gpu"
+    },
+    {
+      "name": "CPU",
+      "description": "Intel(R) Core(TM) i5-8300H CPU @ 2.30GHz",
+      "type": "cpu"
+    }
+  ],
+  "model": {
+    "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+    "description": "qwen2 1B Q4_K - Medium",
+    "size_bytes": 485452288,
+    "layers": 24
+  },
+  "workload": {
+    "prompt_tokens": 256,
+    "gen_tokens": 64,
+    "warmup": 1,
+    "repetitions": 5
+  },
+  "rounds": 8,
+  "baseline": {
+    "gpu_layers": 0,
+    "threads": 8,
+    "ubatch": 512,
+    "parallel": 1,
+    "kv_type": "f16",
+    "kv_offload": 1,
+    "kv_cache_host_bytes": 6291456,
+    "kv_cache_gpu_bytes": 0,
+    "model_gpu_bytes": 0
+  },
+  "candidate": {
+    "gpu_layers": 0,
+    "threads": 4,
+    "ubatch": 512,
+    "parallel": 1,
+    "kv_type": "f16",
+    "kv_offload": 1,
+    "kv_cache_host_bytes": 6291456,
+    "kv_cache_gpu_bytes": 0,
+    "model_gpu_bytes": 0
+  },
+  "verdict_metric": "decode",
+  "metrics": {
+    "prefill": {
+      "baseline_tokens_per_second": [565.84602, 563.915033, 565.577745, 566.006532, 566.222234, 563.351271, 565.171318, 565.281139],
+      "candidate_tokens_per_second": [582.95574, 585.618044, 585.692672, 594.505607, 590.27018, 585.517722, 579.555544, 587.619994],
+      "speedup": 1.03765438,
+      "speedup_low": 1.03135412,
+      "speedup_high": 1.04399313,
+      "verdict": "faster"
+    },
+    "decode": {
+      "baseline_tokens_per_second": [40.1287304, 39.694291, 39.6784409, 39.6855293, 39.7520808, 38.9726271, 38.9871582, 37.6643286],
+      "candidate_tokens_per_second": [40.38657, 40.397338, 39.9908237, 40.3367259, 40.0363861, 40.5700909, 40.0174959, 40.3406544],
+      "speedup": 1.02404809,
+      "speedup_low": 1.00586024,
+      "speedup_high": 1.04256481,
+      "verdict": "faster"
+    },
+    "total": {
+      "baseline_tokens_per_second": [31.6109873, 31.3556554, 31.3808049, 31.3417327, 31.3751006, 30.9236618, 30.9362389, 30.1099644],
+      "candidate_tokens_per_second": [32.0978632, 31.9789451, 31.7597533, 32.1322886, 31.9232215, 32.0967782, 31.7439942, 31.9636685],
+      "speedup": 1.02684837,
+      "speedup_low": 1.01359329,
+      "speedup_high": 1.04027679,
+      "verdict": "faster"
+    }
+  }
+}

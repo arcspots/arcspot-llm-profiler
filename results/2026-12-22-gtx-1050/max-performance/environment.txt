@@ -5,7 +5,7 @@ Build         arcspot-llm-profiler deff607, Release, MSVC 19.44.35230, Vulkan SD
 Device        GGML_VK_VISIBLE_DEVICES=0, so the integrated Intel GPU was not used
 Model         Qwen2.5-0.5B-Instruct Q4_K_M
 Workload      256 prompt tokens, 64 generated tokens, 8 rounds in every comparison
-CPU threads   automatic, which is 8 on this CPU; 4 threads were not tested
+CPU threads   automatic (8 on this CPU) in runs 1 to 6, set explicitly in runs 7 and 8
 Power         mains power, checked before every run
 NVIDIA power management mode   "Prefer maximum performance" for this program
 Open programs                  RivaTuner, Edge, Steam (MSI Afterburner was closed)
@@ -15,7 +15,8 @@ Memory clock  3504 MHz in every sample under load
 Temperature   at most 71 C
 Limits        none reported under load
 
-The first sample of 1-profile-gpu99 was taken before the load started (139 MHz, 405 MHz).
+The first samples of runs 1 and 7 were taken before the load started (139 MHz, 405 MHz).
+The keyboard or mouse was used about 30 s before the end of run 7. Run 8 had no input.
 Both the power mode and MSI Afterburner changed since the "throttled" set, so the higher
 clock cannot be credited to the power mode alone.
 With gpu-layers=0 the prompt is still processed on the GPU; only decode runs on the CPU.
