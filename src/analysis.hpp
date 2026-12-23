@@ -46,4 +46,9 @@ struct Speedup {
 };
 Speedup paired_speedup(const std::vector<double> & baseline, const std::vector<double> & candidate);
 
+// Whether a candidate may be this much slower. Passing needs evidence as much
+// as failing does: a noisy measurement is inconclusive, not a pass.
+enum class Gate { Pass, Fail, Inconclusive };
+Gate check_gate(const Speedup & speedup, double max_slowdown_percent);
+
 }  // namespace arcspot

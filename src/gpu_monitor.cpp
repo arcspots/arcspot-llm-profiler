@@ -183,6 +183,11 @@ GpuClock summarize_clock(const std::vector<GpuSample> & samples, const std::vect
     std::vector<double> core;
     std::vector<double> memory;
     unsigned long long reasons = 0;
+    unsigned long long known_limits = 0;
+    for (const auto & limit : kLimitNames) {
+        known_limits |= limit.bit;
+    }
+    std::size_t limited = 0;
     for (const auto & sample : samples) {
         clock.core_peak_mhz = std::max(clock.core_peak_mhz, static_cast<double>(sample.core_mhz));
         const bool measured = std::any_of(work.begin(), work.end(), [&](const TimeRange & range) {
@@ -194,6 +199,7 @@ GpuClock summarize_clock(const std::vector<GpuSample> & samples, const std::vect
             clock.temperature_max_c =
                 std::max(clock.temperature_max_c, static_cast<double>(sample.temperature_c));
             reasons |= sample.limits;
+            limited += (sample.limits & known_limits) != 0 ? 1 : 0;
         }
     }
     clock.samples = core.size();
@@ -212,7 +218,10 @@ GpuClock summarize_clock(const std::vector<GpuSample> & samples, const std::vect
 
     // Under load the memory normally runs near its maximum. The core often
     // stays below its own, so it is compared with the best value it reached.
+    // A limit that is active most of the time explains even a small drop.
     constexpr double kNormal = 0.8;
+    constexpr double kNormalWithLimit = 0.95;
+    const bool mostly_limited = 2 * limited > clock.samples;
     char text[256] = {};
     if (clock.memory_median_mhz < kNormal * clock.memory_max_mhz) {
         std::snprintf(text, sizeof(text),
@@ -221,6 +230,10 @@ GpuClock summarize_clock(const std::vector<GpuSample> & samples, const std::vect
     } else if (clock.core_median_mhz < kNormal * clock.core_peak_mhz) {
         std::snprintf(text, sizeof(text),
                       "the GPU core ran at %.0f MHz after reaching %.0f MHz, so its speed was not stable",
+                      clock.core_median_mhz, clock.core_peak_mhz);
+    } else if (mostly_limited && clock.core_median_mhz < kNormalWithLimit * clock.core_peak_mhz) {
+        std::snprintf(text, sizeof(text),
+                      "the driver held the GPU core at %.0f MHz, below the %.0f MHz it reached",
                       clock.core_median_mhz, clock.core_peak_mhz);
     }
     clock.warning = text;

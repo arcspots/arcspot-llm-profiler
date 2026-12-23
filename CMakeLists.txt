@@ -118,7 +118,11 @@ if(ARCSPOT_BUILD_TESTS)
     add_test(NAME compare COMMAND arcspot-llm-profiler compare --model "${tiny_model}"
         ${workload} --baseline threads=1 --candidate threads=2 --rounds 3
         --output-dir "${CMAKE_BINARY_DIR}/smoke")
-    list(APPEND model_tests profile compare)
+    # A limit this loose always passes; the unit tests cover the other results.
+    add_test(NAME gate COMMAND arcspot-llm-profiler compare --model "${tiny_model}" ${workload}
+        --candidate-model "${tiny_model}" --baseline threads=1 --rounds 3 --max-slowdown 99
+        --output-dir "${CMAKE_BINARY_DIR}/smoke-gate")
+    list(APPEND model_tests profile compare gate)
     set_tests_properties(${model_tests} PROPERTIES FIXTURES_REQUIRED tiny_model TIMEOUT 300)
 
     add_test(NAME missing_model COMMAND arcspot-llm-profiler profile --model missing.gguf)

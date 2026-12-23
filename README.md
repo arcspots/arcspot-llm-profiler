@@ -137,7 +137,8 @@ commands therefore read the clock, temperature and active limits every 100 ms th
 The program warns when:
 
 - the median memory clock is below 80% of the device's maximum, or
-- the median core clock is below 80% of the highest value seen since the model was loaded.
+- the median core clock is below 80% of the highest value seen since the model was loaded, or
+- it is below 95% of that value while the driver reports a power or thermal limit for most of the run.
 
 NVML is part of the driver and is loaded at run time, so the same binary also works without it. The reports then
 contain `null` in place of the clock. `trace.json` includes the clock as a counter track.
@@ -152,6 +153,38 @@ contain `null` in place of the clock. `trace.json` includes the clock as a count
 
 Choose `--metric` before running: the verdict is about that metric only. About 1 in 20 comparisons of identical
 configurations will still show a false difference.
+
+### Regression gate
+
+With `--max-slowdown`, `compare` becomes a check for CI: does this change make inference slower than we accept?
+
+```bash
+# May the new model file cost up to 5% of the decode speed?
+arcspot-llm-profiler compare --model current.gguf --candidate-model new.gguf \
+  --baseline gpu-layers=99 --metric decode --max-slowdown 5
+```
+
+| Exit code | Gate | When |
+|---:|---|---|
+| 0 | pass | The whole interval is above the limit |
+| 3 | fail | The whole interval is below the limit |
+| 4 | inconclusive | The interval includes the limit, or the GPU clock was low more often on one side |
+
+Passing needs evidence, just like failing. A noisy machine therefore gives *inconclusive*, never a silent pass.
+Codes 1 and 2 mean that the run failed or that an option is wrong.
+
+All three results on the noisy cloud VM described below, for decode with six rounds
+([raw data](results/2026-12-23-cloud-cpu-gate)):
+
+| Baseline | Candidate | Limit | Speedup | 95% interval | Gate |
+|---|---|---:|---:|---:|---|
+| 4 threads | 2 threads | 10% | 0.60x | 0.53x to 0.69x | fail |
+| 4 threads | 4 threads | 5% | 0.97x | 0.89x to 1.07x | inconclusive |
+| 4 threads | 4 threads | 25% | 1.01x | 0.98x to 1.05x | pass |
+
+A strict limit needs a quiet, dedicated machine. The shared runners of CI services are usually too noisy for one.
+Both sides run in the same program, so the gate covers settings and model files, but not two versions of
+llama.cpp.
 
 ### Check on a noisy machine
 
@@ -205,7 +238,8 @@ GGML_VK_VISIBLE_DEVICES=0 ctest --test-dir build-vulkan --output-on-failure
 - [x] Validate on a physical GPU and publish the first real bottleneck and gain
 - [x] Record the GPU clock and warn when it is low during a run
 - [ ] GPU timestamps and time per operation
-- [ ] Exit code for CI when a change makes inference slower
+- [x] Exit code for CI when a change makes inference slower
+- [ ] Compare two builds, for example before and after a llama.cpp update
 - [ ] Prebuilt binaries for Windows and Linux
 
 ## License

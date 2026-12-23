@@ -134,6 +134,13 @@ Speedup paired_speedup(const std::vector<double> & baseline, const std::vector<d
     return {std::exp(mean), std::exp(mean - margin), std::exp(mean + margin)};
 }
 
+Gate check_gate(const Speedup & speedup, double max_slowdown_percent) {
+    const double limit = 1 - max_slowdown_percent / 100;
+    if (speedup.low >= limit) return Gate::Pass;
+    if (speedup.high < limit) return Gate::Fail;
+    return Gate::Inconclusive;
+}
+
 std::string Speedup::verdict() const {
     if (low > 1) return "faster";
     if (high < 1) return "slower";

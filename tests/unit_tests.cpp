@@ -108,6 +108,37 @@ void test_speedup() {
     CHECK(paired_speedup({4, 4, 4}, {2, 2.1, 2}).verdict() == "slower");
 }
 
+void test_gate() {
+    CHECK(check_gate({1.00, 0.97, 1.03}, 5) == Gate::Pass);
+    CHECK(check_gate({0.97, 0.96, 0.98}, 5) == Gate::Pass);  // slower, but within the limit
+    CHECK(check_gate({0.90, 0.88, 0.92}, 5) == Gate::Fail);
+    CHECK(check_gate({0.96, 0.90, 1.02}, 5) == Gate::Inconclusive);
+
+    const std::vector<std::string> base = {"compare", "--model", "m", "--baseline", "threads=2"};
+    const auto parse = [&](std::vector<std::string> extra) {
+        extra.insert(extra.begin(), base.begin(), base.end());
+        return parse_options(extra);
+    };
+    auto options = parse({"--candidate-model", "other", "--max-slowdown", "2.5"});
+    CHECK(options.candidate.threads == 2);
+    CHECK(near(options.max_slowdown_percent, 2.5));
+    for (const char * wrong : {"0", "-1", "100", "nan", "5%", ""}) {
+        CHECK(rejects([&] { parse({"--candidate", "threads=1", "--max-slowdown", wrong}); }));
+    }
+
+    CompareResult result;
+    result.baseline.rounds = {{0, 100, 0}, {0, 101, 0}, {0, 99, 0}};
+    result.candidate.rounds = {{0, 80, 0}, {0, 81, 0}, {0, 79, 0}};
+    CHECK(gate_report(options, result).gate == Gate::Fail);
+    // A low clock on one side only makes the comparison unfair.
+    GpuClock low;
+    low.warning = "low";
+    result.candidate.gpu_clocks = {low};
+    CHECK(gate_report(options, result).gate == Gate::Inconclusive);
+    result.baseline.gpu_clocks = {low};
+    CHECK(gate_report(options, result).gate == Gate::Fail);
+}
+
 void test_speeds() {
     const auto speed = speeds(example(), parse_config("parallel=2"), {50, 2});
     CHECK(near(speed.prefill_tokens_per_second, 1000));
@@ -152,6 +183,14 @@ void test_clock() {
     CHECK(dropped.warning.find("900 MHz after reaching 1354") != std::string::npos);
     CHECK(dropped.limits.size() == 1);
 
+    // Measured on the laptop: 83% of the peak, with the power limit active.
+    const auto limited =
+        summarize_clock({{50, 1354, 3504, 60, 0}, {120, 1126, 3504, 61, 0x4}}, work, limits);
+    CHECK(limited.warning.find("held the GPU core at 1126") != std::string::npos);
+    const auto unlimited =
+        summarize_clock({{50, 1354, 3504, 60, 0}, {120, 1126, 3504, 61, 0x1}}, work, limits);
+    CHECK(unlimited.warning.empty());
+
     CHECK(summarize_clock({}, work, limits).samples == 0);
 
     ProfileResult result;
@@ -194,6 +233,7 @@ int main(int argc, char ** argv) {
     test_config();
     test_breakdown();
     test_speedup();
+    test_gate();
     test_speeds();
     test_outputs();
     return failures == 0 ? 0 : 1;

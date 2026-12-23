@@ -33,6 +33,8 @@ struct Options {
     Config config;     // profile
     Config baseline;   // compare
     Config candidate;  // compare
+    std::string candidate_model_path;  // compare; empty means the same model
+    double max_slowdown_percent = 0;   // compare; 0 means that there is no gate
     Metric metric = Metric::Decode;
     int repetitions = 5;
     int warmup = 1;
