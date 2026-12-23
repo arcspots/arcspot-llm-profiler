@@ -1,6 +1,7 @@
 #include "config.hpp"
 
 #include <charconv>
+#include <locale>
 #include <sstream>
 
 namespace arcspot {
@@ -13,6 +14,16 @@ int parse_int(const std::string & name, const std::string & text, int min, int m
     if (result.ec != std::errc() || result.ptr != end || value < min || value > max) {
         throw UsageError(name + " must be a whole number from " + std::to_string(min) + " to " +
                          std::to_string(max) + ", got '" + text + "'");
+    }
+    return value;
+}
+
+double parse_percent(const std::string & name, const std::string & text) {
+    std::istringstream input(text);
+    input.imbue(std::locale::classic());
+    double value = 0;
+    if (!(input >> value) || !input.eof() || !(value > 0 && value < 100)) {
+        throw UsageError(name + " must be a percentage above 0 and below 100, got '" + text + "'");
     }
     return value;
 }
@@ -125,6 +136,10 @@ Options parse_options(const std::vector<std::string> & args) {
         } else if (name == "--candidate" && compare) {
             options.candidate = parse_config(value);
             has_candidate = true;
+        } else if (name == "--candidate-model" && compare) {
+            options.candidate_model_path = value;
+        } else if (name == "--max-slowdown" && compare) {
+            options.max_slowdown_percent = parse_percent(name, value);
         } else if (name == "--metric" && compare) {
             options.metric = parse_metric(value);
         } else if (name == "--rounds" && compare) {
@@ -136,8 +151,15 @@ Options parse_options(const std::vector<std::string> & args) {
     if (options.model_path.empty()) {
         throw UsageError("--model is required");
     }
-    if (compare && !(has_baseline && has_candidate)) {
-        throw UsageError("compare needs --baseline and --candidate");
+    if (compare && !has_baseline) {
+        throw UsageError("compare needs --baseline");
+    }
+    if (compare && !has_candidate) {
+        // Another model with the same settings is a complete candidate.
+        if (options.candidate_model_path.empty()) {
+            throw UsageError("compare needs --candidate or --candidate-model");
+        }
+        options.candidate = options.baseline;
     }
     return options;
 }
@@ -146,7 +168,7 @@ std::string usage() {
     return R"(arcspot-llm-profiler: find what limits llama.cpp inference and prove a gain
 
   arcspot-llm-profiler profile --model FILE [options]
-  arcspot-llm-profiler compare --model FILE --baseline CONFIG --candidate CONFIG [options]
+  arcspot-llm-profiler compare --model FILE --baseline CONFIG [--candidate CONFIG] [options]
 
 CONFIG is a comma-separated list of key=value:
   gpu-layers=N    layers placed on the GPU (default 0, 99 for all)
@@ -171,6 +193,16 @@ profile:
 compare:
   --metric M           what the verdict is about: prefill, decode or total (default decode)
   --rounds N           baseline/candidate pairs, at least 3 (default 8)
+  --candidate-model FILE
+                       model of the candidate, if it is not the same
+  --max-slowdown P     regression gate: fail if the candidate is more than P percent slower
+
+Exit codes:
+  0  success; with --max-slowdown, the candidate is within the limit
+  1  the run failed
+  2  wrong options
+  3  the candidate is slower than the limit allows
+  4  the measurements cannot tell
 )";
 }
 

@@ -34,6 +34,12 @@ struct CompareResult {
     ComparedSide candidate;
 };
 
+struct GateReport {
+    Gate gate = Gate::Pass;
+    std::string reason;
+};
+GateReport gate_report(const Options & options, const CompareResult & result);
+
 std::string profile_summary(const Options & options, const ProfileResult & result);
 std::string profile_json(const Options & options, const ProfileResult & result);
 std::string compare_summary(const Options & options, const CompareResult & result);

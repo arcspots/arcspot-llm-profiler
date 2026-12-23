@@ -69,6 +69,15 @@ void write_config(JsonWriter & json, const Config & config, const EngineInfo & i
     json.end_object();
 }
 
+void write_model(JsonWriter & json, const EngineInfo & info) {
+    json.begin_object();
+    json.field("file", info.model_file);
+    json.field("description", info.model_description);
+    json.field("size_bytes", info.model_bytes);
+    json.field("layers", info.layers);
+    json.end_object();
+}
+
 void write_environment(JsonWriter & json, const Options & options, const EngineInfo & info) {
     json.field("created_at", utc_timestamp());
     json.field("llama_cpp_commit", ARCSPOT_LLAMA_COMMIT);
@@ -85,12 +94,7 @@ void write_environment(JsonWriter & json, const Options & options, const EngineI
     }
     json.end_array();
     json.key("model");
-    json.begin_object();
-    json.field("file", info.model_file);
-    json.field("description", info.model_description);
-    json.field("size_bytes", info.model_bytes);
-    json.field("layers", info.layers);
-    json.end_object();
+    write_model(json, info);
     json.key("workload");
     json.begin_object();
     json.field("prompt_tokens", options.workload.prompt_tokens);
@@ -129,34 +133,65 @@ void write_clock(JsonWriter & json, const GpuClock & clock) {
     json.end_object();
 }
 
+std::string limit_list(const GpuClock & clock) {
+    std::string text;
+    for (const auto & limit : clock.limits) {
+        text += (text.empty() ? "" : ", ") + limit;
+    }
+    return text.empty() ? "none" : text;
+}
+
 std::string warning_text(const std::string & where, const GpuClock & clock) {
     std::string text = "WARNING" + where + ": " + clock.warning + ".\n";
-    std::string limits;
-    for (const auto & limit : clock.limits) {
-        limits += (limits.empty() ? "" : ", ") + limit;
-    }
     // On battery the driver can report a thermal limit on a cool GPU, so the
     // temperature is printed next to it.
     text += format("  Limits reported by the driver: %s. Highest temperature: %.0f C.\n",
-                   limits.empty() ? "none" : limits.c_str(), clock.temperature_max_c);
+                   limit_list(clock).c_str(), clock.temperature_max_c);
     text += "  Check that a laptop is plugged in, and the driver's power management mode.\n";
     return text;
 }
 
-// Warns once per side, with the round count, instead of once per round.
-std::string side_warning(const char * name, const ComparedSide & side) {
-    const GpuClock * first = nullptr;
-    int slow = 0;
+int slow_clock_rounds(const ComparedSide & side) {
+    int count = 0;
     for (const auto & clock : side.gpu_clocks) {
-        if (!clock.warning.empty()) {
-            first = first == nullptr ? &clock : first;
-            ++slow;
+        count += clock.warning.empty() ? 0 : 1;
+    }
+    return count;
+}
+
+const char * gate_name(Gate gate) {
+    switch (gate) {
+        case Gate::Pass: return "pass";
+        case Gate::Fail: return "fail";
+        case Gate::Inconclusive: return "inconclusive";
+    }
+    return "unknown";
+}
+
+// Warns once per side instead of once per round: the text of the first slow
+// round, with the limits and the highest temperature of all of them.
+std::string side_warning(const char * name, const ComparedSide & side) {
+    GpuClock merged;
+    for (const auto & clock : side.gpu_clocks) {
+        if (clock.warning.empty()) {
+            continue;
+        }
+        if (merged.warning.empty()) {
+            merged.warning = clock.warning;
+        }
+        merged.temperature_max_c = std::max(merged.temperature_max_c, clock.temperature_max_c);
+        for (const auto & limit : clock.limits) {
+            if (std::find(merged.limits.begin(), merged.limits.end(), limit) == merged.limits.end()) {
+                merged.limits.push_back(limit);
+            }
         }
     }
-    return first == nullptr ? ""
-                            : warning_text(format(" (%s, %d of %zu rounds)", name, slow,
-                                                  side.gpu_clocks.size()),
-                                           *first);
+    if (merged.warning.empty()) {
+        return "";
+    }
+    return warning_text(format(" (%s, %d of %zu rounds)", name, slow_clock_rounds(side),
+                               side.gpu_clocks.size()),
+                        merged);
 }
 
 void write_clocks(JsonWriter & json, const std::vector<GpuClock> & clocks) {
@@ -250,6 +285,7 @@ std::string profile_summary(const Options & options, const ProfileResult & resul
         text += format("  GPU clock            core %.0f MHz, memory %.0f of %.0f MHz, at most %.0f C\n",
                        clock.core_median_mhz, clock.memory_median_mhz, clock.memory_max_mhz,
                        clock.temperature_max_c);
+        text += "  GPU limits           " + limit_list(clock) + "\n";
     }
     if (!clock.warning.empty()) {
         text += "\n" + warning_text("", clock);
@@ -282,9 +318,30 @@ std::string profile_json(const Options & options, const ProfileResult & result) 
     return json.str() + "\n";
 }
 
+GateReport gate_report(const Options & options, const CompareResult & result) {
+    const auto speedup = paired_speedup(speed_list(result.baseline.rounds, options.metric),
+                                        speed_list(result.candidate.rounds, options.metric));
+    if (slow_clock_rounds(result.baseline) != slow_clock_rounds(result.candidate)) {
+        return {Gate::Inconclusive, "the GPU clock was low in more rounds of one side than of the other"};
+    }
+    const auto gate = check_gate(speedup, options.max_slowdown_percent);
+    const auto limit = format("%g%% slower", options.max_slowdown_percent);
+    switch (gate) {
+        case Gate::Pass: return {gate, "the candidate is at most " + limit};
+        case Gate::Fail: return {gate, "the candidate is more than " + limit};
+        case Gate::Inconclusive: break;
+    }
+    return {gate, "the interval includes " + limit + "; use more rounds or a quieter machine"};
+}
+
 std::string compare_summary(const Options & options, const CompareResult & result) {
     std::string text = "Baseline   " + to_string(options.baseline) + "\n";
-    text += "Candidate  " + to_string(options.candidate) + "\n\n";
+    text += "Candidate  " + to_string(options.candidate) + "\n";
+    if (!options.candidate_model_path.empty()) {
+        text += "Models     " + result.baseline.info.model_file + " and " +
+                result.candidate.info.model_file + "\n";
+    }
+    text += "\n";
     text += format("%-9s %12s %12s   %s\n", "tokens/s", "baseline", "candidate",
                    "speedup (95% interval)");
     for (const auto metric : {Metric::Prefill, Metric::Decode, Metric::Total}) {
@@ -302,6 +359,10 @@ std::string compare_summary(const Options & options, const CompareResult & resul
     text += verdict == "inconclusive"
                 ? "inconclusive, the interval includes 1x. Use more rounds or a quieter machine.\n"
                 : "the candidate is " + verdict + ".\n";
+    if (options.max_slowdown_percent > 0) {
+        const auto report = gate_report(options, result);
+        text += std::string("Gate: ") + gate_name(report.gate) + ", " + report.reason + ".\n";
+    }
     text += side_warning("baseline", result.baseline) + side_warning("candidate", result.candidate);
     return text;
 }
@@ -316,11 +377,24 @@ std::string compare_json(const Options & options, const CompareResult & result) 
     write_config(json, options.baseline, result.baseline.info);
     json.key("candidate");
     write_config(json, options.candidate, result.candidate.info);
+    json.key("candidate_model");
+    write_model(json, result.candidate.info);
     json.key("baseline_gpu_clocks");
     write_clocks(json, result.baseline.gpu_clocks);
     json.key("candidate_gpu_clocks");
     write_clocks(json, result.candidate.gpu_clocks);
     json.field("verdict_metric", to_string(options.metric));
+    json.key("gate");
+    if (options.max_slowdown_percent > 0) {
+        const auto report = gate_report(options, result);
+        json.begin_object();
+        json.field("max_slowdown_percent", options.max_slowdown_percent);
+        json.field("result", gate_name(report.gate));
+        json.field("reason", report.reason);
+        json.end_object();
+    } else {
+        json.null();
+    }
     json.key("metrics");
     json.begin_object();
     for (const auto metric : {Metric::Prefill, Metric::Decode, Metric::Total}) {

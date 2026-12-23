@@ -87,9 +87,10 @@ void profile(const Options & options) {
                             result.info.model_description + ", " + to_string(options.config)));
 }
 
-void run_side(const Options & options, const Config & config, ComparedSide & side) {
+void run_side(const Options & options, const std::string & model_path, const Config & config,
+              ComparedSide & side) {
     // Loading again each round also covers differences between loads.
-    Engine engine(options.model_path, config, options.workload);
+    Engine engine(model_path, config, options.workload);
     GpuMonitor monitor(monitored_gpu(engine.info(), config));
     std::vector<TimeRange> work;
     for (int i = 0; i < options.warmup; ++i) {
@@ -109,16 +110,25 @@ void run_side(const Options & options, const Config & config, ComparedSide & sid
     side.info = engine.info();
 }
 
-void compare(const Options & options) {
+// Returns the exit code.
+int compare(const Options & options) {
     CompareResult result;
+    const auto baseline = [&] {
+        run_side(options, options.model_path, options.baseline, result.baseline);
+    };
+    const auto candidate = [&] {
+        const auto & model = options.candidate_model_path;
+        run_side(options, model.empty() ? options.model_path : model, options.candidate,
+                 result.candidate);
+    };
     for (int round = 0; round < options.rounds; ++round) {
         // The order flips every round, so that neither side always runs first.
         if (round % 2 == 0) {
-            run_side(options, options.baseline, result.baseline);
-            run_side(options, options.candidate, result.candidate);
+            baseline();
+            candidate();
         } else {
-            run_side(options, options.candidate, result.candidate);
-            run_side(options, options.baseline, result.baseline);
+            candidate();
+            baseline();
         }
         std::fprintf(stderr, "round %d of %d done\n", round + 1, options.rounds);
     }
@@ -126,6 +136,15 @@ void compare(const Options & options) {
     const std::filesystem::path directory(options.output_dir);
     std::filesystem::create_directories(directory);
     write_file(directory / "compare.json", compare_json(options, result));
+
+    if (options.max_slowdown_percent > 0) {
+        switch (gate_report(options, result).gate) {
+            case Gate::Pass: return 0;
+            case Gate::Fail: return 3;
+            case Gate::Inconclusive: return 4;
+        }
+    }
+    return 0;
 }
 
 }  // namespace
@@ -140,10 +159,9 @@ int main(int argc, char ** argv) {
         initialize_runtime();
         if (options.command == Command::Profile) {
             profile(options);
-        } else {
-            compare(options);
+            return 0;
         }
-        return 0;
+        return compare(options);
     } catch (const UsageError & error) {
         std::fprintf(stderr, "error: %s\nRun with --help to see the options.\n", error.what());
         return 2;

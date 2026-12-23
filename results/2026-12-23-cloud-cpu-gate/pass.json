@@ -1,0 +1,103 @@
+{
+  "schema": "arcspot-compare/1",
+  "created_at": "2026-12-23T13:04:06Z",
+  "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+  "build_type": "Release",
+  "hardware": "Shared cloud VM, 4 vCPUs, no GPU",
+  "devices": [
+    {
+      "name": "CPU",
+      "description": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+      "type": "cpu"
+    }
+  ],
+  "model": {
+    "file": "qwen.gguf",
+    "description": "qwen2 1B Q4_K - Medium",
+    "size_bytes": 485452288,
+    "layers": 24
+  },
+  "workload": {
+    "prompt_tokens": 128,
+    "gen_tokens": 24,
+    "warmup": 1,
+    "repetitions": 3
+  },
+  "rounds": 6,
+  "baseline": {
+    "gpu_layers": 0,
+    "threads": 4,
+    "ubatch": 512,
+    "parallel": 1,
+    "kv_type": "f16",
+    "kv_offload": 1,
+    "kv_cache_host_bytes": 3145728,
+    "kv_cache_gpu_bytes": 0,
+    "model_gpu_bytes": 236429312
+  },
+  "candidate": {
+    "gpu_layers": 0,
+    "threads": 4,
+    "ubatch": 512,
+    "parallel": 1,
+    "kv_type": "f16",
+    "kv_offload": 1,
+    "kv_cache_host_bytes": 3145728,
+    "kv_cache_gpu_bytes": 0,
+    "model_gpu_bytes": 236429312
+  },
+  "candidate_model": {
+    "file": "qwen.gguf",
+    "description": "qwen2 1B Q4_K - Medium",
+    "size_bytes": 485452288,
+    "layers": 24
+  },
+  "baseline_gpu_clocks": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "candidate_gpu_clocks": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "verdict_metric": "decode",
+  "gate": {
+    "max_slowdown_percent": 25,
+    "result": "pass",
+    "reason": "the candidate is at most 25% slower"
+  },
+  "metrics": {
+    "prefill": {
+      "baseline_tokens_per_second": [265.609691, 264.303444, 255.660605, 268.529528, 271.648138, 265.311991],
+      "candidate_tokens_per_second": [264.899342, 263.537047, 256.583358, 271.050102, 265.208754, 261.479124],
+      "speedup": 0.994817035,
+      "speedup_low": 0.982185202,
+      "speedup_high": 1.00761133,
+      "verdict": "inconclusive"
+    },
+    "decode": {
+      "baseline_tokens_per_second": [37.1415804, 35.9040528, 33.797863, 35.8021419, 38.0949147, 34.6683899],
+      "candidate_tokens_per_second": [36.9562159, 37.7176381, 32.3267685, 36.7580154, 38.6924929, 35.4845293],
+      "speedup": 1.01088453,
+      "speedup_low": 0.977212923,
+      "speedup_high": 1.04571636,
+      "verdict": "inconclusive"
+    },
+    "total": {
+      "baseline_tokens_per_second": [21.8024037, 21.3358849, 20.5513501, 21.417754, 22.3265595, 20.9011938],
+      "candidate_tokens_per_second": [21.5583382, 21.9079147, 19.8290098, 21.7282643, 22.3890029, 21.0953289],
+      "speedup": 1.00097571,
+      "speedup_low": 0.978212038,
+      "speedup_high": 1.0242691,
+      "verdict": "inconclusive"
+    }
+  }
+}
