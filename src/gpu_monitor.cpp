@@ -225,7 +225,8 @@ GpuClock summarize_clock(const std::vector<GpuSample> & samples, const std::vect
     char text[256] = {};
     if (clock.memory_median_mhz < kNormal * clock.memory_max_mhz) {
         std::snprintf(text, sizeof(text),
-                      "the GPU memory ran at %.0f of %.0f MHz, so these speeds are not what the GPU can do",
+                      "the GPU memory ran at %.0f of %.0f MHz, so these speeds are not what the GPU can do "
+                      "(see \"Low GPU clock\" in README.md)",
                       clock.memory_median_mhz, clock.memory_max_mhz);
     } else if (clock.core_median_mhz < kNormal * clock.core_peak_mhz) {
         std::snprintf(text, sizeof(text),

@@ -49,6 +49,8 @@ What these numbers do not show:
 
 - MSI Afterburner was open in the low-clock runs and closed in the others, so the higher clock cannot be credited
   to the driver setting alone. The two sets were also not alternated, so the table in step 3 has no interval.
+  Two later runs, not part of the published data, both had Afterburner open: the clock was normal for the program
+  with the driver setting and low for a copy of it without the setting.
 - The core stayed at 1354 MHz, below the 1911 MHz the driver reports as its maximum. The cause is unknown.
 - With `gpu-layers=0`, a Vulkan build still sends large prompt batches to the GPU. Only decode compares CPU and
   GPU, which is why the verdicts are about decode.
@@ -66,6 +68,12 @@ Releases have one archive for each combination below. Unpack it and run the prog
 
 All of them need a CPU with AVX2. A build made on your own machine uses all of its CPU features and OpenMP, so CPU
 speeds can differ from the packages. Compare results from the same build only.
+
+The programs are not signed, so Windows may show "Windows protected your PC" the first time. Check the archive
+against `SHA256SUMS` from the same release (`Get-FileHash <archive>` in PowerShell), then choose *More info* and
+*Run anyway*.
+
+With an NVIDIA GPU on Windows, read [Low GPU clock](#low-gpu-clock) before the first measurement.
 
 ## Build
 
@@ -156,6 +164,19 @@ The program warns when:
 
 NVML is part of the driver and is loaded at run time, so the same binary also works without it. The reports then
 contain `null` in place of the clock. `trace.json` includes the clock as a counter track.
+
+### Low GPU clock
+
+On the GTX 1050 above, the driver lowered the clock during the run, and the program ran at less than half its
+speed. If the program warns about the GPU memory clock, change the driver setting for it:
+
+1. Open *NVIDIA Control Panel* > *Manage 3D settings* > *Program Settings*.
+2. Choose *Add* and select `arcspot-llm-profiler.exe`.
+3. Set *Power management mode* to *Prefer maximum performance* and choose *Apply*.
+
+The setting belongs to that copy of the program, so another folder needs it again. It uses more energy only while
+the program runs. If the warning is about the core clock or a power limit, connect the original charger, close
+other programs, restart the computer and measure again.
 
 ## How a gain is proved
 
