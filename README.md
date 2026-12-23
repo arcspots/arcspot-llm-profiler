@@ -11,6 +11,12 @@ change made it faster**.
 *Qwen2.5-0.5B on a GTX 1050 with 12 of 24 layers on the GPU. In decode, the GPU waits while the CPU computes its
 layers, and then the CPU waits for the GPU.*
 
+**[Download the latest version](https://github.com/arcspots/arcspot-llm-profiler/releases/latest)** for Windows
+or Linux, or [build it](#build).
+
+Companion project: [ARCSPOT AI Infrastructure](https://github.com/arcspots/arcspot-ai-infrastructure), a gateway that
+decides where and how safely each request runs across several model servers. This tool looks inside one of them.
+
 ## Results on a GTX 1050
 
 Measured on 2026-12-22 on a laptop with an Intel i5-8300H and an NVIDIA GTX 1050 4 GB (Windows 10, Vulkan), with
@@ -57,7 +63,8 @@ What these numbers do not show:
 
 ## Download
 
-Releases have one archive for each combination below. Unpack it and run the program; nothing has to be installed.
+[Releases](https://github.com/arcspots/arcspot-llm-profiler/releases) have one archive for each combination below.
+Unpack it and run the program; nothing has to be installed.
 
 | Package | Needs |
 |---|---|
