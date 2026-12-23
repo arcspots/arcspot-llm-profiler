@@ -168,16 +168,30 @@ const char * gate_name(Gate gate) {
     return "unknown";
 }
 
-// Warns once per side, with the round count, instead of once per round.
+// Warns once per side instead of once per round: the text of the first slow
+// round, with the limits and the highest temperature of all of them.
 std::string side_warning(const char * name, const ComparedSide & side) {
-    const auto first = std::find_if(side.gpu_clocks.begin(), side.gpu_clocks.end(),
-                                    [](const GpuClock & clock) { return !clock.warning.empty(); });
-    if (first == side.gpu_clocks.end()) {
+    GpuClock merged;
+    for (const auto & clock : side.gpu_clocks) {
+        if (clock.warning.empty()) {
+            continue;
+        }
+        if (merged.warning.empty()) {
+            merged.warning = clock.warning;
+        }
+        merged.temperature_max_c = std::max(merged.temperature_max_c, clock.temperature_max_c);
+        for (const auto & limit : clock.limits) {
+            if (std::find(merged.limits.begin(), merged.limits.end(), limit) == merged.limits.end()) {
+                merged.limits.push_back(limit);
+            }
+        }
+    }
+    if (merged.warning.empty()) {
         return "";
     }
     return warning_text(format(" (%s, %d of %zu rounds)", name, slow_clock_rounds(side),
                                side.gpu_clocks.size()),
-                        *first);
+                        merged);
 }
 
 void write_clocks(JsonWriter & json, const std::vector<GpuClock> & clocks) {

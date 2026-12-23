@@ -137,6 +137,20 @@ void test_gate() {
     CHECK(gate_report(options, result).gate == Gate::Inconclusive);
     result.baseline.gpu_clocks = {low};
     CHECK(gate_report(options, result).gate == Gate::Fail);
+
+    // One warning per side, with the highest temperature of its rounds.
+    result.baseline.gpu_clocks[0].temperature_max_c = 61;
+    low.temperature_max_c = 67;
+    low.limits = {"software power limit"};
+    result.baseline.gpu_clocks.push_back(low);
+    for (auto * side : {&result.baseline, &result.candidate}) {
+        for (auto & round : side->rounds) {
+            round.prefill_tokens_per_second = round.total_tokens_per_second = 1;
+        }
+    }
+    const auto text = compare_summary(options, result);
+    CHECK(text.find("(baseline, 2 of 2 rounds)") != std::string::npos);
+    CHECK(text.find("software power limit. Highest temperature: 67 C") != std::string::npos);
 }
 
 void test_speeds() {
