@@ -156,6 +156,10 @@ int main(int argc, char ** argv) {
             std::printf("%s", usage().c_str());
             return 0;
         }
+        if (options.command == Command::Version) {
+            std::printf("%s", version_text().c_str());
+            return 0;
+        }
         initialize_runtime();
         if (options.command == Command::Profile) {
             profile(options);

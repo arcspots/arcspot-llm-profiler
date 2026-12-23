@@ -80,6 +80,7 @@ void write_model(JsonWriter & json, const EngineInfo & info) {
 
 void write_environment(JsonWriter & json, const Options & options, const EngineInfo & info) {
     json.field("created_at", utc_timestamp());
+    json.field("profiler_version", ARCSPOT_VERSION);
     json.field("llama_cpp_commit", ARCSPOT_LLAMA_COMMIT);
     json.field("build_type", ARCSPOT_BUILD_TYPE);
     json.field("hardware", options.hardware);
@@ -265,6 +266,10 @@ void write_repetitions(JsonWriter & json, const std::vector<Repetition> & repeti
 }
 
 }  // namespace
+
+std::string version_text() {
+    return "arcspot-llm-profiler " ARCSPOT_VERSION " (llama.cpp " ARCSPOT_LLAMA_COMMIT ")\n";
+}
 
 std::string profile_summary(const Options & options, const ProfileResult & result) {
     std::vector<Speeds> all;

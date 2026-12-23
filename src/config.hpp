@@ -21,7 +21,7 @@ struct Workload {
     int gen_tokens = 32;
 };
 
-enum class Command { Help, Profile, Compare };
+enum class Command { Help, Version, Profile, Compare };
 enum class Metric { Prefill, Decode, Total };
 
 struct Options {

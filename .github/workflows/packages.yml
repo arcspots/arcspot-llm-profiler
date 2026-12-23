@@ -1,0 +1,182 @@
+name: Packages
+
+"on":
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/packages.yml"
+      - "CMakeLists.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-cpu
+            os: ubuntu-24.04
+          - name: linux-vulkan
+            os: ubuntu-24.04
+            vulkan: true
+          - name: windows-cpu
+            os: windows-2022
+          - name: windows-vulkan
+            os: windows-2022
+            vulkan: true
+    env:
+      VULKAN_VERSION: 1.4.357.0
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: grep -F "VERSION ${GITHUB_REF_NAME#v} LANGUAGES" CMakeLists.txt
+
+      - name: Install Vulkan (Linux)
+        if: matrix.vulkan && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan-dev glslc spirv-headers
+
+      - name: Install Vulkan SDK (Windows)
+        if: matrix.vulkan && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\VulkanSDK-Installer.exe"
+          curl.exe --fail --location --output $installer "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe"
+          if ($LASTEXITCODE -ne 0) { throw "download failed" }
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "LunarG") {
+            throw "unexpected signature: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          }
+          & $installer --accept-licenses --default-answer --confirm-command install | Out-Default
+          if ($LASTEXITCODE -ne 0) { throw "installation failed" }
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\$env:VULKAN_VERSION"
+
+      - name: Configure
+        shell: bash
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DARCSPOT_PORTABLE=ON -DGGML_VULKAN=${{ matrix.vulkan && 'ON' || 'OFF' }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package
+        shell: bash
+        run: |
+          cd build
+          cpack -C Release -B "$PWD/packages"
+          mkdir upload
+          mv packages/arcspot-llm-profiler-*.{zip,tar.gz} upload/ 2>/dev/null || true
+          ls -l upload
+          test "$(ls upload | wc -l)" -eq 1
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.name }}
+          path: build/upload/*
+          if-no-files-found: error
+
+      - name: Upload test model
+        if: matrix.name == 'linux-cpu'
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-model
+          path: build/tiny-random.gguf
+          if-no-files-found: error
+
+  # Runs each package on a machine that never built it. Windows runners have no
+  # Vulkan driver, so that package is only covered by the tests of its build.
+  verify:
+    name: Run ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-cpu
+            os: ubuntu-24.04
+          - name: linux-vulkan
+            os: ubuntu-24.04
+            layers: 99
+          - name: windows-cpu
+            os: windows-2022
+    env:
+      # ggml skips software devices unless they are chosen explicitly.
+      GGML_VK_VISIBLE_DEVICES: "0"
+
+    steps:
+      - name: Install a software Vulkan driver
+        if: matrix.layers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+
+      - name: Download package
+        uses: actions/download-artifact@v8
+        with:
+          name: package-${{ matrix.name }}
+
+      - name: Download test model
+        uses: actions/download-artifact@v8
+        with:
+          name: test-model
+
+      - name: Unpack and run
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z x arcspot-llm-profiler-*.zip
+          else
+            tar -xzf arcspot-llm-profiler-*.tar.gz
+          fi
+          cd arcspot-llm-profiler-*/
+          ls -R .
+          test -f licenses/LICENSE-llama.cpp
+          ./arcspot-llm-profiler --version
+          ./arcspot-llm-profiler profile --model ../tiny-random.gguf --prompt-tokens 40 --gen-tokens 4 \
+            --config threads=2,gpu-layers=${{ matrix.layers || 0 }} --output-dir out
+          if [ -n "${{ matrix.layers }}" ]; then
+            grep -q '"GPU busy"' out/trace.json
+          fi
+
+  release:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum arcspot-llm-profiler-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+            --title "$GITHUB_REF_NAME" arcspot-llm-profiler-* SHA256SUMS

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(arcspot_llm_profiler LANGUAGES C CXX)
+project(arcspot_llm_profiler VERSION 0.1.0 LANGUAGES C CXX)
 
 # The profiler reads internal llama.cpp structures, so it is pinned to one tag
 # and the commit behind it is checked after download.
@@ -8,9 +8,21 @@ set(ARCSPOT_LLAMA_CPP_COMMIT "7b923e60af99239b876f33c192b736623ab573cf")
 set(ARCSPOT_LLAMA_CPP_DIR "" CACHE PATH "Existing llama.cpp checkout to use instead of downloading one")
 option(ARCSPOT_BUILD_TESTS "Build the tests" ON)
 option(ARCSPOT_TEST_GPU "Also run the tests that need a GPU backend" OFF)
+option(ARCSPOT_PORTABLE "Build an executable that runs on other machines" OFF)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+if(ARCSPOT_PORTABLE)
+    # No CPU features beyond AVX2, and no compiler libraries to install. OpenMP
+    # is one of those, so ggml uses its own thread pool instead.
+    set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+    set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    if(CMAKE_COMPILER_IS_GNUCXX)
+        add_link_options(-static-libgcc -static-libstdc++)
+    endif()
 endif()
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -71,6 +83,7 @@ target_include_directories(profiler_core SYSTEM PRIVATE
     "${llama_source}/src")
 target_compile_features(profiler_core PUBLIC cxx_std_17)
 target_compile_definitions(profiler_core PRIVATE
+    ARCSPOT_VERSION="${PROJECT_VERSION}"
     ARCSPOT_LLAMA_COMMIT="${llama_commit}"
     ARCSPOT_BUILD_TYPE="$<CONFIG>")
 target_link_libraries(profiler_core PUBLIC llama ggml Threads::Threads ${CMAKE_DL_LIBS})
@@ -83,6 +96,30 @@ add_executable(arcspot-llm-profiler src/main.cpp)
 target_link_libraries(arcspot-llm-profiler PRIVATE profiler_core)
 
 set(own_targets profiler_core arcspot-llm-profiler)
+
+# llama.cpp has install rules of its own, so the package holds one component.
+install(TARGETS arcspot-llm-profiler RUNTIME DESTINATION . COMPONENT profiler)
+install(FILES README.md LICENSE DESTINATION . COMPONENT profiler)
+install(FILES "${llama_source}/LICENSE" DESTINATION licenses RENAME LICENSE-llama.cpp COMPONENT profiler)
+set(package_variant cpu)
+if(GGML_VULKAN)
+    set(package_variant vulkan)
+    install(FILES "${llama_source}/licenses/LICENSE-shaderc" DESTINATION licenses COMPONENT profiler)
+endif()
+if(WIN32)
+    set(package_system windows)
+    set(CPACK_GENERATOR ZIP)
+else()
+    string(TOLOWER "${CMAKE_SYSTEM_NAME}" package_system)
+    set(CPACK_GENERATOR TGZ)
+endif()
+set(CPACK_PACKAGE_FILE_NAME
+    "arcspot-llm-profiler-${PROJECT_VERSION}-${package_system}-x64-${package_variant}")
+set(CPACK_COMPONENTS_ALL profiler)
+set(CPACK_ARCHIVE_COMPONENT_INSTALL ON)
+set(CPACK_COMPONENT_INCLUDE_TOPLEVEL_DIRECTORY ON)
+set(CPACK_COMPONENTS_GROUPING ALL_COMPONENTS_IN_ONE)
+include(CPack)
 
 if(ARCSPOT_BUILD_TESTS)
     enable_testing()
@@ -124,6 +161,10 @@ if(ARCSPOT_BUILD_TESTS)
         --output-dir "${CMAKE_BINARY_DIR}/smoke-gate")
     list(APPEND model_tests profile compare gate)
     set_tests_properties(${model_tests} PROPERTIES FIXTURES_REQUIRED tiny_model TIMEOUT 300)
+
+    add_test(NAME version COMMAND arcspot-llm-profiler --version)
+    set_tests_properties(version PROPERTIES
+        PASS_REGULAR_EXPRESSION "arcspot-llm-profiler ${PROJECT_VERSION}")
 
     add_test(NAME missing_model COMMAND arcspot-llm-profiler profile --model missing.gguf)
     set_tests_properties(missing_model PROPERTIES WILL_FAIL TRUE)

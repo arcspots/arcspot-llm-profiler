@@ -57,6 +57,7 @@ void test_config() {
     CHECK(rejects([] { parse_config("ubatch=2,parallel=4"); }));
 
     CHECK(parse_options({}).command == Command::Help);
+    CHECK(parse_options({"--version"}).command == Command::Version);
     CHECK(rejects([] { parse_options({"profile"}); }));
     CHECK(rejects([] { parse_options({"compare", "--model", "m", "--baseline", "threads=1"}); }));
     CHECK(rejects([] { parse_options({"profile", "--model", "m", "--rounds", "5"}); }));

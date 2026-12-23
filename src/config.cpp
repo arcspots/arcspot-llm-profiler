@@ -94,6 +94,10 @@ Options parse_options(const std::vector<std::string> & args) {
     if (args.empty() || args[0] == "--help" || args[0] == "-h" || args[0] == "help") {
         return options;
     }
+    if (args[0] == "--version") {
+        options.command = Command::Version;
+        return options;
+    }
     if (args[0] == "profile") {
         options.command = Command::Profile;
     } else if (args[0] == "compare") {
@@ -169,6 +173,8 @@ std::string usage() {
 
   arcspot-llm-profiler profile --model FILE [options]
   arcspot-llm-profiler compare --model FILE --baseline CONFIG [--candidate CONFIG] [options]
+
+  arcspot-llm-profiler --version
 
 CONFIG is a comma-separated list of key=value:
   gpu-layers=N    layers placed on the GPU (default 0, 99 for all)
