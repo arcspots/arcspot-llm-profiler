@@ -53,6 +53,20 @@ What these numbers do not show:
 - With `gpu-layers=0`, a Vulkan build still sends large prompt batches to the GPU. Only decode compares CPU and
   GPU, which is why the verdicts are about decode.
 
+## Download
+
+Releases have one archive for each combination below. Unpack it and run the program; nothing has to be installed.
+
+| Package | Needs |
+|---|---|
+| `windows-x64-vulkan` | Windows 10 or newer, a GPU driver with Vulkan |
+| `windows-x64-cpu` | Windows 10 or newer |
+| `linux-x64-vulkan` | glibc 2.39 or newer (Ubuntu 24.04), `libvulkan1`, a GPU driver with Vulkan |
+| `linux-x64-cpu` | glibc 2.39 or newer (Ubuntu 24.04) |
+
+All of them need a CPU with AVX2. A build made on your own machine uses all of its CPU features and OpenMP, so CPU
+speeds can differ from the packages. Compare results from the same build only.
+
 ## Build
 
 Requirements: CMake 3.20 or newer, Git and a C++17 compiler. The first configure downloads llama.cpp `v1.2.0`,
@@ -222,6 +236,14 @@ cmake --build build-vulkan --parallel 4
 GGML_VK_VISIBLE_DEVICES=0 ctest --test-dir build-vulkan --output-on-failure
 ```
 
+## Release
+
+1. Raise the version in `CMakeLists.txt` and merge it.
+2. Push a tag with the same number, for example `v0.1.0`.
+
+The *Packages* workflow builds the archives, runs them on fresh machines and attaches them, with SHA-256 checksums,
+to a draft release. The release is public only after someone publishes the draft.
+
 ## Code layout
 
 | File | Responsibility |
@@ -240,7 +262,7 @@ GGML_VK_VISIBLE_DEVICES=0 ctest --test-dir build-vulkan --output-on-failure
 - [ ] GPU timestamps and time per operation
 - [x] Exit code for CI when a change makes inference slower
 - [ ] Compare two builds, for example before and after a llama.cpp update
-- [ ] Prebuilt binaries for Windows and Linux
+- [x] Prebuilt binaries for Windows and Linux
 
 ## License
 

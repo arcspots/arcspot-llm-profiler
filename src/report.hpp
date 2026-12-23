@@ -40,6 +40,7 @@ struct GateReport {
 };
 GateReport gate_report(const Options & options, const CompareResult & result);
 
+std::string version_text();
 std::string profile_summary(const Options & options, const ProfileResult & result);
 std::string profile_json(const Options & options, const ProfileResult & result);
 std::string compare_summary(const Options & options, const CompareResult & result);
